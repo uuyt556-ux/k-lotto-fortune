@@ -368,18 +368,23 @@
     s4.push("이제 큰 흐름을 봅니다. 사주가 타고난 바탕이라면 <b>대운(大運)</b>은 십 년마다 갈아 끼우는 옷입니다. " +
       who + "은 " + (dw.forward ? "순행(順行)" : "역행(逆行)") + "으로 대운이 흐르고, <b>" + dw.startAge + "세</b>에 첫 대운을 받아 십 년마다 판이 바뀝니다. " +
       "같은 사주라도 어떤 옷을 입고 있느냐에 따라 벌이가 달라지니, 지금 내가 어느 옷을 입고 있는지 아는 것만으로도 절반은 아는 셈입니다.");
+    function stepsIn(fromAge, toAge) {
+      var arr = dw.steps.filter(function (s) { return s.to >= fromAge && s.from <= toAge; });
+      return arr.length ? arr : [dw.steps[dw.steps.length - 1]];
+    }
+    var sCho = stepsIn(1, 20), sJung = stepsIn(21, 50), sMal = stepsIn(51, 200);
     var stages = [
-      { label: "초년", range: dw.startAge + "세 ~ " + (dw.startAge + 19) + "세", from: 0, to: 1 },
-      { label: "중년", range: (dw.startAge + 20) + "세 ~ " + (dw.startAge + 39) + "세", from: 2, to: 3 },
-      { label: "말년", range: (dw.startAge + 40) + "세 이후", from: 4, to: 5 }
+      { label: "초년", range: "1~20세", a1: sCho[0], a2: sCho[sCho.length - 1] },
+      { label: "중년", range: "21~50세", a1: sJung[0], a2: sJung[sJung.length - 1] },
+      { label: "말년", range: "51세 이후", a1: sMal[0], a2: sMal[sMal.length - 1] }
     ];
     stages.forEach(function (st) {
-      var a1 = dw.steps[st.from], a2 = dw.steps[st.to];
+      var a1 = st.a1, a2 = st.a2;
       var r1 = roleOf(me, a1.stemEl), r2 = roleOf(me, a2.stemEl);
       var good = (a1.stemEl === o.yong || a1.stemEl === o.hee || a2.stemEl === o.yong || a2.stemEl === o.hee);
       s4.push("<b>" + st.label + "(" + st.range + ")</b> — " + S.STEMS[a1.stem] + S.BRANCHES[a1.branch] + "대운에서 " + S.STEMS[a2.stem] + S.BRANCHES[a2.branch] + "대운으로 이어집니다. " +
         "십성으로 보면 <b>" + ROLE[r1].name + "·" + ROLE[r2].name + "</b>의 결입니다. " +
-        (st.label === "초년" ? ROLE_FLOW_CHILD[r1] + (r1 === r2 ? "" : " ") + (r1 === r2 ? "" : ROLE_FLOW_CHILD[r2]) : ROLE_FLOW[r1] + " " + (r1 === r2 ? "" : ROLE_FLOW[r2] + " ")) +
+        (st.label === "초년" ? ROLE_FLOW_CHILD[r1] + (r1 === r2 ? "" : " " + ROLE_FLOW_CHILD[r2]) + " " : ROLE_FLOW[r1] + " " + (r1 === r2 ? "" : ROLE_FLOW[r2] + " ")) +
         (good
           ? "이 시기는 용신·희신이 들어오는 자리라, 무리하지 않아도 일이 풀립니다. 다만 편할 때 사람을 함부로 대하면 그 복이 다음 대운에서 끊깁니다."
           : "이 시기는 기신이 섞여 들어오는 자리라, 벌이는 것보다 지키는 것이 남습니다. 몸과 돈을 따로 관리하십시오."));
@@ -449,7 +454,7 @@
       "이 자리에 앉는 사람은 화려하게 다가오기보다, 처음에는 평범해 보이다가 시간이 지나면서 없으면 안 되는 사람이 됩니다.");
     s6.push((gender === "male"
       ? "남성 사주에서 인연은 <b>재성</b>으로 봅니다. 재성이 " + jaeN + "자이니, 인연은 " + (jaeN <= 1 ? "늦게 오는 편입니다. 서두르면 오히려 판이 흔들리니, 일이 자리를 잡은 뒤에 만나는 사람이 오래 갑니다." : "일과 사람 사이에서 자연스럽게 이어집니다. 일로 만난 사람이 인연이 되는 자리가 특히 많습니다.")
-      : "여성 사주에서 인연은 <b>관성</b>으로 봅니다. 관성은 " + cnt[CON_BY[me]] + "자이니, " + (cnt[CON_BY[me]] <= 1 ? "기준이 분명한 사람에게 마음이 갑니다. 다만 상대의 책임을 대신 지려는 버릇을 조심하십시오." : "책임지는 사람에게 끌립니다. 일하는 모습을 먼저 보고 마음이 가는 자리가 많습니다.")));
+      : "여성 사주에서 인연은 <b>관성</b>으로 봅니다. 관성은 " + (cnt[CON_BY[me]] === 0 ? "이 사주에는 한 자도 없습니다. 그래서 인연의 기준을 남에게 기대지 말고 스스로 세워야 합니다. 책임을 대신 지려는 버릇만 조심하면, 오히려 편한 사람을 만납니다." : cnt[CON_BY[me]] + "자인데, " + (cnt[CON_BY[me]] <= 1 ? "기준이 분명한 사람에게 마음이 갑니다. 다만 상대의 책임을 대신 지려는 버릇을 조심하십시오." : "책임지는 사람에게 끌립니다. 일하는 모습을 먼저 보고 마음이 가는 자리가 많습니다.")))));
     s6.push("인연의 결은 이렇게 갈립니다. <b>충(沖)이 있는 해</b>에는 만남과 이별이 함께 일어나고, <b>합(合)이 있는 해</b>에는 미뤄 둔 인연이 그대로 이어집니다. " +
       "그래서 큰 결정을 앞두고는 그해의 세운이 내 일지와 부딪는지부터 보아야 합니다. 감정이 아니라 <b>때</b>가 사람을 맺어 주는 법입니다.");
     var gui = [];
