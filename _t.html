@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>복채로또 자가진단</title>
+<style>body{font:13px/1.6 monospace;white-space:pre-wrap;padding:12px}</style></head>
+<body id="out">running…
+<script src="lunar.js"></script>
+<script src="saju.js"></script>
+<script src="reading.js"></script>
+<script src="match.js"></script>
+<script>
+(function(){
+  var log = [], fail = 0;
+  function ok(c, m) { if (!c) { fail++; log.push("FAIL " + m); } }
+  function birth(y, m, d, hour) {
+    var p = Saju.pillars(y, m, d, hour, 0);
+    return { cal: "solar", y: y, m: m, d: d, leap: false, hour: hour, solarY: y, solarM: m, solarD: d, pillars: p, key: y + "-" + m + "-" + d };
+  }
+  var cases = [
+    [1984, 5, 11, null], [1990, 1, 1, 0], [1972, 12, 31, 23], [2001, 7, 15, 6],
+    [1965, 3, 3, 14], [1999, 9, 9, 10], [2010, 2, 4, 4], [1958, 6, 21, 18],
+    [1988, 11, 7, 22], [1979, 8, 23, 8], [2005, 4, 5, 12], [1993, 10, 2, 2]
+  ];
+  cases.forEach(function (c, i) {
+    try {
+      var b = birth(c[0], c[1], c[2], c[3]);
+      var a = Saju.analyze(b.pillars);
+      var html = Reading.sajuDeep(a, b);
+      var text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      ok(html.length > 6000, "deep length small case " + i + " = " + html.length);
+      ok(text.length > 3000, "deep text small case " + i + " = " + text.length);
+      ok(html.indexOf("undefined") < 0, "deep has undefined case " + i);
+      ok(html.indexOf("NaN") < 0, "deep has NaN case " + i);
+      log.push("deep " + c.join(".") + " chars=" + text.length + " html=" + html.length);
+    } catch (e) {
+      fail++; log.push("FAIL deep case " + i + " : " + e.message + " @ " + (e.stack || "").split("\n")[1]);
+    }
+  });
+
+  var pairs = [
+    [1984, 5, 11, 1988, 3, 21], [1975, 2, 2, 1975, 2, 2], [1966, 9, 8, 1994, 9, 8],
+    [1980, 1, 30, 1985, 7, 4], [1992, 5, 5, 1996, 11, 20], [1970, 6, 15, 1971, 6, 16]
+  ];
+  ["love", "biz", "family"].forEach(function (rel) {
+    pairs.forEach(function (pp, i) {
+      try {
+        var A0 = birth(pp[0], pp[1], pp[2], null), B0 = birth(pp[3], pp[4], pp[5], null);
+        var A = { solarY: A0.solarY, solarM: A0.solarM, solarD: A0.solarD, cal: "solar", hour: null, pillars: A0.pillars, a: Saju.analyze(A0.pillars) };
+        A.o = Saju.ohaeng(A.a);
+        var B = { solarY: B0.solarY, solarM: B0.solarM, solarD: B0.solarD, cal: "solar", hour: null, pillars: B0.pillars, a: Saju.analyze(B0.pillars) };
+        B.o = Saju.ohaeng(B.a);
+        var r = Match.reading(A, B, rel, "나", "상대");
+        var text = r.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        ok(r.total >= 34 && r.total <= 97, "total range " + rel + i + " = " + r.total);
+        ok(text.length > 2500, "match text small " + rel + i + " = " + text.length);
+        ok(r.html.indexOf("undefined") < 0, "match undefined " + rel + i);
+        ok(r.html.indexOf("NaN") < 0, "match NaN " + rel + i);
+        if (i === 0) log.push("match " + rel + " total=" + r.total + " chars=" + text.length + " (" + r.grade.t + ")");
+      } catch (e) {
+        fail++; log.push("FAIL match " + rel + i + " : " + e.message + " @ " + (e.stack || "").split("\n")[1]);
+      }
+    });
+  });
+
+  document.title = fail ? ("FAIL " + fail) : "ALL OK";
+  document.getElementById("out").textContent = (fail ? "실패 " + fail + "건\n" : "전부 통과\n") + log.join("\n");
+})();
+</script>
+</body></html>

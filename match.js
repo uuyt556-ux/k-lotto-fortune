@@ -250,7 +250,7 @@
     if (f.list.length) {
       f.list.forEach(function (x) {
         s2.push(you + "의 사주에는 " + me + "에게 없는 <b class='el-" + x.el + "'>" + h(x.el) + "(" + x.el + ")</b> 기운이 <b>" + x.give + "자</b> 있습니다. " +
-          me + "이 그 기운을 <b>" + x.need + "자</b> 필요로 하니, " + you + " 곁에 있으면 " + me + "의 " + S.ELEM_MISS[x.el] + "이 채워집니다. " +
+          me + "이 그 기운을 <b>" + x.need + "자</b> 필요로 하니, " + you + " 곁에 있으면 " + me + "의 " + ELEM_MISS[x.el] + "이 채워집니다. " +
           "이런 사람은 곁에 두면 이상하게 일이 풀립니다. 이유를 설명하기 어려운데도 자꾸 손이 가는 것은 이 때문입니다.");
       });
     } else {
