@@ -43,9 +43,9 @@
     pairs.forEach(function (pp, i) {
       try {
         var A0 = birth(pp[0], pp[1], pp[2], null), B0 = birth(pp[3], pp[4], pp[5], null);
-        var A = { solarY: A0.solarY, solarM: A0.solarM, solarD: A0.solarD, cal: "solar", hour: null, pillars: A0.pillars, a: Saju.analyze(A0.pillars) };
+        var A = { solarY: A0.solarY, solarM: A0.solarM, solarD: A0.solarD, cal: "solar", hour: null, p: A0.pillars, a: Saju.analyze(A0.pillars) };
         A.o = Saju.ohaeng(A.a);
-        var B = { solarY: B0.solarY, solarM: B0.solarM, solarD: B0.solarD, cal: "solar", hour: null, pillars: B0.pillars, a: Saju.analyze(B0.pillars) };
+        var B = { solarY: B0.solarY, solarM: B0.solarM, solarD: B0.solarD, cal: "solar", hour: null, p: B0.pillars, a: Saju.analyze(B0.pillars) };
         B.o = Saju.ohaeng(B.a);
         var r = Match.reading(A, B, rel, "나", "상대");
         var text = r.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();

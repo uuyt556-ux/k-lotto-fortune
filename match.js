@@ -553,6 +553,9 @@
     renderMine();
     document.addEventListener("unmyeong:saju", renderMine);
     document.addEventListener("unmyeong:tier", renderMine);
+    /* app.js(app.js의 DOMContentLoaded 뒤)가 저장된 사주를 복원한 다음에 다시 읽습니다 */
+    setTimeout(renderMine, 0);
+    setTimeout(renderMine, 400);
   }
 
   global.Match = { reading: reading, chart: chart, init: init, run: run, renderMine: renderMine };
