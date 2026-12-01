@@ -1864,3 +1864,19 @@ body { padding-bottom: 208px; }
 .mt-ball.bonus { background: linear-gradient(160deg, #E7C87A, #C9972C); color: #2A1A0A; }
 .mt-plus { font-size: 12px; color: var(--meok-3); margin: 0 1px; }
 .mt-note { margin-left: 2px; margin-right: 2px; }
+
+/* 궁합 폼의 글자 입력칸 — 날짜·선택칸과 같은 결로 */
+.mt-card input[type="text"] {
+  width: 100%;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--meok);
+  background: #FFFDF7;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 12px;
+  min-height: 44px;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.mt-card input[type="text"]:focus { outline: none; border-color: rgba(201, 151, 44, .6); box-shadow: 0 0 0 2px rgba(201, 151, 44, .12); }
