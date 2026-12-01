@@ -130,6 +130,16 @@
   }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
 
+  /* 받침에 따라 조사를 고릅니다 (이가 / 을를 / 은는 / 과와) */
+  function josa(word, pair) {
+    var t = String(word || "").replace(/[()\s]/g, "");
+    if (!t) return pair.charAt(0);
+    var c = t.charCodeAt(t.length - 1);
+    var hasJong = (c - 0xAC00) % 28 !== 0;
+    if (c < 0xAC00 || c > 0xD7A3) hasJong = false;
+    return hasJong ? pair.charAt(0) : pair.charAt(1);
+  }
+
   function roleOf(me, el) {
     if (el === me) return "비겁";
     if (el === GEN[me]) return "식상";
@@ -262,7 +272,7 @@
       "</div>" +
       '<p class="th-lead">' + who + ', ' + dateTxt + " " + hourTxt + " 나신 분입니다. 여덟 글자를 놓고 보면 " +
         "하늘에 <b class='el-" + me + "'>" + S.STEMS_H[stem] + "</b>, 땅에 <b class='el-" + S.BRANCH_EL[br] + "'>" + S.BRANCHES_H[br] + "</b>를 깔고 앉았으니, " +
-        "타고난 바탕은 <b>" + em.img + "</b>입니다. 아래에 일곱 가지로 나눠 차근차근 풀어 드리겠습니다.</p>" +
+        "타고난 바탕은 <b>" + em.img + "</b>입니다. 아래에 일곱 갈래로 나눠 차근차근 풀어 드리고, 끝에 선생님의 당부를 드리겠습니다.</p>" +
       '<div class="th-facts">' +
         '<span class="th-fact">사주 <b>' + esc(p.text) + '</b></span>' +
         '<span class="th-fact">일간 <b class="el-' + me + '">' + S.STEMS_H[stem] + " " + meH + "</b></span>" +
@@ -276,11 +286,11 @@
     var s1 = [];
     s1.push("선생님이 사주를 볼 때 제일 먼저 드는 것이 <b>일주(日柱)</b>입니다. 태어난 날의 하늘 글자와 땅 글자, 그 두 글자가 그 사람의 속을 가장 많이 닮기 때문입니다. " +
       who + "은 <b>" + S.STEMS[stem] + S.BRANCHES[br] + "(" + S.STEMS_H[stem] + S.BRANCHES_H[br] + ")</b> 일주로, 하늘에는 <b class='el-" + me + "'>" + S.STEMS[stem] + "(" + S.STEMS_H[stem] + ")</b> " + meH +
-      "의 기운을, 땅에는 <b class='el-" + S.BRANCH_EL[br] + "'>" + S.BRANCHES[br] + "(" + S.BRANCHES_H[br] + ")</b> " + lackEl.h + "의 기운을 두고 있습니다.");
+      "의 기운을, 땅에는 <b class='el-" + S.BRANCH_EL[br] + "'>" + S.BRANCHES[br] + "(" + S.BRANCHES_H[br] + ")</b> " + S.ELEM_H[S.BRANCH_EL[br]] + "의 기운을 두고 있습니다.");
     s1.push("일간 " + S.STEMS[stem] + "은 <b>" + prof.nick + "</b>입니다. " + prof.trait);
-    s1.push("여기에 일지 " + S.BRANCHES[br] + "이 받쳐 주니, " + bprof.line + " 겉으로 보이는 모습과 혼자 있을 때의 모습이 제법 다를 수 있습니다. " +
+    s1.push("여기에 일지 " + S.BRANCHES[br] + "(" + S.BRANCHES_H[br] + ")" + josa(S.BRANCHES[br], "이가") + " 받쳐 주니, " + bprof.line + " 겉으로 보이는 모습과 혼자 있을 때의 모습이 제법 다를 수 있습니다. " +
       "사람들 앞에서는 " + (STEM[stem].nick.indexOf("바다") >= 0 || STEM[stem].nick.indexOf("태양") >= 0 || STEM[stem].nick.indexOf("산") >= 0 ? "크게 보이려 애쓰지 않아도 존재감이 있고" : "부드럽게 흐르지만") +
-      ", 문을 닫고 혼자 있을 때는 <b class='el-" + lackEl.h + "'>" + lackEl.thing + "</b> 같은 결로 오래 생각하는 사람입니다.");
+      ", 문을 닫고 혼자 있을 때는 <b class='el-" + S.BRANCH_EL[br] + "'>" + ELEM[S.BRANCH_EL[br]].thing + "</b> 같은 결로 오래 생각하는 사람입니다.");
     s1.push("이 사람이 좋아하는 자리는 <b>" + prof.like + "</b>이고, 유독 기가 빨리는 자리는 <b>" + prof.hate + "</b>입니다. " +
       "일을 고를 때도 결국 <b>" + prof.work + "</b> 쪽으로 손이 갑니다. 십 년을 지나도 이 취향은 잘 바뀌지 않으니, 직업을 정할 때 이 줄을 한 번 더 읽어 보십시오.");
 
@@ -302,7 +312,7 @@
       "사주는 네 기둥 여덟 글자가 서로 밀고 당기는 힘으로 읽습니다. 많다고 무조건 좋고 적다고 무조건 나쁜 것이 아니라, <b>넘치는 기운이 어디로 새는지</b>와 <b>모자란 기운을 누가 채워 주는지</b>를 보는 것이 핵심입니다.");
     s2.push("가장 두터운 것은 <b class='el-" + over + "'>" + overEl.thing + "(" + overEl.h + ")</b> 기운으로 " + cnt[over] + "자입니다. " + overEl.over[0] + " " + overEl.over[1]);
     s2.push("반대로 가장 얇은 것은 <b class='el-" + lack + "'>" + lackEl.thing + "(" + lackEl.h + ")</b> 기운으로 " + cnt[lack] + "자입니다. " + lackEl.lack[0] + " " + lackEl.lack[1]);
-    s2.push("그래서 " + who + "의 팔자는 <b>" + overEl.thing + "이 세고 " + lackEl.thing + "이 약한 판</b>입니다. " +
+    s2.push("그래서 " + who + "의 팔자는 <b>" + overEl.thing + josa(overEl.thing, "이가") + " 세고 " + lackEl.thing + josa(lackEl.thing, "이가") + " 약한 판</b>입니다. " +
       "이 판을 타고난 사람은 잘될 때 " + overEl.thing + " 쪽으로 지나치게 달려서 몸과 관계를 잃고, 막힐 때 " + lackEl.thing + " 쪽이 없어 답답해합니다. " +
       "그래서 아래에 말씀드리는 <b>용신</b>과 <b>개운 처방</b>이 이 사주에서는 남의 이야기보다 훨씬 요긴합니다.");
 
@@ -334,7 +344,7 @@
       "정확하고 깔끔한 사람, 마무리를 해 주는 사람을 곁에 두십시오. 어중간하게 흐지부지하는 사람과는 일을 같이하지 마십시오."));
     rx.push("<b>돈</b> — " + (strong ? "들어오는 돈의 일부를 무조건 떼어 두는 '자동이체 통장'을 하나 더 만드십시오. 신강한 사람은 벌이는 능력이 좋은 대신 새는 구멍도 큽니다." :
       "큰돈을 한 번에 노리지 말고 작게 여러 번 들어오는 구조를 만드십시오. 신약한 사람은 한 번에 크게 걸면 그 판에 휩쓸립니다."));
-    rx.push("<b>공간</b> — " + ELEM_DIR[o.yong] + " 쪽에 책상이나 앉는 자리를 두고, " + (ELEM_COLORNAME[o.yong] || "밝은 색") + " 소품을 하나 두십시오. 방위와 색은 하루아침에 바뀌지 않지만, 매일 눈에 들어오는 것이 판단을 조금씩 바꿉니다.");
+    rx.push("<b>공간</b> — " + ELEM_DIR[o.yong] + " 방향에 책상이나 앉는 자리를 두고, " + (ELEM_COLORNAME[o.yong] || "밝은 색") + " 소품을 하나 두십시오. 방위와 색은 하루아침에 바뀌지 않지만, 매일 눈에 들어오는 것이 판단을 조금씩 바꿉니다.");
     s3.push("");
 
     var giWarn = [];
@@ -350,8 +360,8 @@
       who + "은 " + (dw.forward ? "순행(順行)" : "역행(逆行)") + "으로 대운이 흐르고, <b>" + dw.startAge + "세</b>에 첫 대운을 받아 십 년마다 판이 바뀝니다. " +
       "같은 사주라도 어떤 옷을 입고 있느냐에 따라 벌이가 달라지니, 지금 내가 어느 옷을 입고 있는지 아는 것만으로도 절반은 아는 셈입니다.");
     var stages = [
-      { label: "초년", range: "태어나서 " + Math.max(20, dw.startAge + 20) + "세까지", from: 0, to: 1 },
-      { label: "중년", range: (dw.startAge + 20) + "세 ~ " + (dw.startAge + 40) + "세", from: 2, to: 3 },
+      { label: "초년", range: dw.startAge + "세 ~ " + (dw.startAge + 19) + "세", from: 0, to: 1 },
+      { label: "중년", range: (dw.startAge + 20) + "세 ~ " + (dw.startAge + 39) + "세", from: 2, to: 3 },
       { label: "말년", range: (dw.startAge + 40) + "세 이후", from: 4, to: 5 }
     ];
     stages.forEach(function (st) {
@@ -435,7 +445,7 @@
       "그래서 큰 결정을 앞두고는 그해의 세운이 내 일지와 부딪는지부터 보아야 합니다. 감정이 아니라 <b>때</b>가 사람을 맺어 주는 법입니다.");
     var gui = [];
     if (guiBranches.length) {
-      gui.push("<b>천을귀인</b>이 " + S.BRANCHES[guiBranches[0]] + " 자리에 앉아 있습니다. 이 사람은 " + GUI_SHORT[guiBranches[0]] + " 결의 사람으로, 말없이 뒤에서 도와주는 자리입니다.");
+      gui.push("<b>천을귀인</b>이 <b>" + S.BRANCHES[guiBranches[0]] + "(" + S.BRANCHES_H[guiBranches[0]] + ")</b> 자리에 앉아 있습니다. 이 사람은 " + GUI_SHORT[guiBranches[0]] + " 결의 사람으로, 말없이 뒤에서 도와주는 자리입니다.");
     } else {
       gui.push("이 사주에는 천을귀인이 뚜렷하게 앉아 있지 않습니다. 대신 <b>스스로 만든 사람</b>이 귀인이 됩니다. 도움을 기다리지 말고 먼저 베푸는 쪽이 결국 이깁니다.");
     }
@@ -446,8 +456,8 @@
 
     /* ── 7. 건강과 개운 ── */
     var s7 = [];
-    s7.push("건강은 오행의 넘치고 모자람으로 봅니다. " + who + "은 <b>" + overEl.thing + "</b>이 넘치고 <b>" + lackEl.thing + "</b>이 모자랍니다. " +
-      overEl.thing + "이 넘치면 " + S.BODY_PART[over] + " 쪽에 부담이 먼저 쌓이고, " + lackEl.thing + "이 모자라면 " + S.BODY_PART[lack] + " 쪽이 약해집니다. " +
+    s7.push("건강은 오행의 넘치고 모자람으로 봅니다. " + who + "은 <b>" + overEl.thing + "</b>" + josa(overEl.thing, "이가") + " 넘치고 <b>" + lackEl.thing + "</b>" + josa(lackEl.thing, "이가") + " 모자랍니다. " +
+      overEl.thing + josa(overEl.thing, "이가") + " 넘치면 " + S.BODY_PART[over] + " 쪽에 부담이 먼저 쌓이고, " + lackEl.thing + josa(lackEl.thing, "이가") + " 모자라면 " + S.BODY_PART[lack] + " 쪽이 약해집니다. " +
       BODY_TIP[over] + " " + BODY_TIP[lack]);
     s7.push("큰 병보다 <b>반복되는 잔병</b>이 이 사주의 특징입니다. " + (strong ? "기는 센데 쉬는 법을 모르니, 몸이 신호를 보낼 때는 이미 한참 쌓인 뒤입니다." : "기는 약한데 할 일은 많으니, 조금만 무리해도 다음 날이 무너집니다.") +
       " 그래서 이 사주에서는 '치료'보다 '리듬'이 중요합니다. 같은 시간에 자고, 같은 시간에 먹는 것만으로 절반이 해결됩니다.");
@@ -462,16 +472,16 @@
 
     /* ── 8. 마무리 ── */
     var s8 = [];
-    s8.push("여기까지 읽으셨다면 이미 아실 겁니다. " + who + "의 사주는 <b>" + em.thing + "이 바탕이고 " + overEl.thing + "이 강하며 " + lackEl.thing + "이 약한</b> 판입니다. " +
+    s8.push("여기까지 읽으셨다면 이미 아실 겁니다. " + who + "의 사주는 <b>" + em.thing + josa(em.thing, "이가") + " 바탕이고 " + overEl.thing + josa(overEl.thing, "이가") + " 강하며 " + lackEl.thing + josa(lackEl.thing, "이가") + " 약한</b> 판입니다. " +
       (strong
         ? "힘이 넘치니 벌이는 능력은 타고났습니다. 문제는 늘 '새는 구멍'과 '나누는 사람'이었습니다."
         : "힘이 얇으니 혼자 다 짊어지면 오래 못 갑니다. 문제는 늘 '손을 빌리는 용기'였습니다.") +
       " 사주는 정해진 답이 아니라 <b>타고난 기울기</b>입니다. 그 기울기를 알고 한 발짝 반대로 가는 것, 그게 개운(開運)입니다.");
     s8.push("그래서 이번 달에 딱 세 가지만 해 보십시오.");
     var acts = [
-      "아침 10분, " + ELEM_DIR[o.yong] + " 쪽으로 창을 열고 오늘의 결정 하나를 정하십시오. 용신 " + S.ELEM_H[o.yong] + "(" + o.yong + ")을 하루의 첫 자리에 놓는 일입니다.",
+      "아침 10분, " + ELEM_DIR[o.yong] + " 방향으로 창을 열고 오늘의 결정 하나를 정하십시오. 용신 " + S.ELEM_H[o.yong] + "(" + o.yong + ") 기운을 하루의 첫 자리에 놓는 일입니다.",
       "통장을 하나 더 만들어 수입의 10%를 자동이체하십시오. 재성이 " + jaeN + "자인 이 사주에는 '머무는 자리'가 곧 복입니다.",
-      "이번 주에 한 번, 나를 도와준 사람에게 먼저 연락하십시오. " + (guiBranches.length ? "천을귀인은 그 연락에서 다시 움직입니다." : "귀인은 부르는 사람에게 옵니다.") + " 그리고 기신 " + S.ELEM_H[o.gi] + "(" + o.gi + ")이 강한 날에는 큰 지출을 하지 마십시오."
+      "이번 주에 한 번, 나를 도와준 사람에게 먼저 연락하십시오. " + (guiBranches.length ? "천을귀인은 그 연락에서 다시 움직입니다." : "귀인은 부르는 사람에게 옵니다.") + " 그리고 기신 " + S.ELEM_H[o.gi] + "(" + o.gi + ") 기운이 강한 날에는 큰 지출을 하지 마십시오."
     ];
     s8.push("");
     s8.push("<span class='th-note'>이 풀이는 만세력·오행 계산과 전통 사주 이론을 바탕으로 한 참고용입니다. 사람의 삶을 정해 놓은 답은 없습니다 — 오늘의 선택이 사주보다 셉니다.</span>");
