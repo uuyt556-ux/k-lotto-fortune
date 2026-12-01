@@ -119,8 +119,8 @@
     return "none";
   }
 
-  var GAN_SCORE = { hap: 94, bToA: 88, aToB: 84, same: 76, aConB: 58, bConA: 58, chung: 42, none: 70 };
-  var JI_SCORE = { hap: 94, samhap: 87, same: 76, none: 70, hae: 56, hyeong: 50, chung: 40 };
+  var GAN_SCORE = { hap: 94, bToA: 88, aToB: 84, same: 78, aConB: 60, bConA: 60, chung: 44, none: 73 };
+  var JI_SCORE = { hap: 94, samhap: 87, same: 78, none: 73, hae: 58, hyeong: 52, chung: 42 };
 
   function pillarScore(A, B, keys) {
     var tot = 0, n = 0, notes = [];
@@ -157,7 +157,7 @@
       if (gain > 0) back.push({ el: e, need: needB, give: giveA, gain: gain, who: "A" });
     });
     var sum = list.concat(back).reduce(function (t, x) { return t + x.gain; }, 0);
-    return { list: list, back: back, sum: sum, score: clamp(46 + sum * 9, 40, 96) };
+    return { list: list, back: back, sum: sum, score: clamp(54 + sum * 8, 48, 96) };
   }
 
   function luckNumbers(A, B, todayKey) {
