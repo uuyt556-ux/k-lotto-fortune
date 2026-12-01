@@ -282,6 +282,8 @@
       $("#sajuForm").hidden = false;
       $("#sajuResult").hidden = true;
       $("#numbersFor").textContent = "사주 미입력";
+      var deep0 = $("#sajuDeep");
+      if (deep0) deep0.innerHTML = "";
       return;
     }
     var b = state.birth, p = b.pillars, a = state.analysis;
@@ -322,6 +324,16 @@
         '<div class="bal-bar"><i style="width:' + Math.round(c / max * 100) + "%;background:" + Saju.ELEM_COLOR[e] + '"></i></div>' +
         '<div class="num">' + c + "/" + a.total + "</div></div>";
     }).join("");
+
+    /* 철학관 심층 풀이 — 사주 총평을 길게 풀어 붙입니다 */
+    var deep = $("#sajuDeep");
+    if (deep) {
+      try {
+        deep.innerHTML = (window.Reading && window.Reading.sajuDeep) ? window.Reading.sajuDeep(a, b) : "";
+      } catch (err) {
+        deep.innerHTML = "";
+      }
+    }
   }
 
   /* ───── 번호 카드 ───── */
