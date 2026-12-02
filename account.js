@@ -62,6 +62,12 @@
       id: "vip_lifetime", tier: "vip", name: "황금 사주 패스 평생", hanja: "永",
       price: 89000, unit: "원 / 1회", cycle: "평생 이용 · 추가 결제 없음", months: 0, autoRenew: false, badge: "VIP", 
       features: VIP_FEATURES.concat(["추가 결제·자동갱신 없음"])
+    },
+    /* 무료 배포용 (BC-F- 코드) — 값은 0원, 권한은 황금 사주 패스와 같습니다 */
+    free_vip: {
+      id: "free_vip", tier: "vip", name: "복채 무료 패스", hanja: "贈",
+      price: 0, unit: "원", cycle: "1개월 이용 · 무료 배포 코드", months: 1, autoRenew: false, badge: "무료", 
+      features: VIP_FEATURES
     }
   };
 
@@ -92,6 +98,7 @@
   /* ───────── 이용권 코드 ─────────
      BC-<등급>-<페이로드 3자><체크섬 2자>   예) BC-P-K7M2Q
        P 복채 패스(월) · Y 1년 패스 · V 황금 사주 패스(월) · L 황금 사주 패스(평생) · W 3일 소원 부적
+       F 무료 배포권 — 황금 사주 패스 1개월과 같은 권한(0원, 이벤트·체험용)
      마지막 두 자리는 페이로드·등급·비밀값으로 계산한 체크섬입니다. 아무 문자열이나 넣으면 통과하지 않습니다. */
   var VOUCHER = {
     alpha: "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
@@ -101,6 +108,7 @@
       Y: { plan: "annual", label: "1년 패스" },
       V: { plan: "vip_monthly", label: "황금 사주 패스" },
       L: { plan: "vip_lifetime", label: "황금 사주 패스 평생" },
+      F: { plan: "free_vip", label: "복채 무료 패스" },
       W: { plan: "wish", label: "3일 소원 부적" }
     }
   };
@@ -334,7 +342,7 @@
       startedAt: now.toISOString(),
       expiresAt: plan.months ? addMonths(base, plan.months).toISOString() : null,
       autoRenew: false,
-      mode: "voucher",
+      mode: p.prefix === "F" ? "free" : "voucher",
       voucher: p.code,
       renewals: 0,
       orderId: "VC-" + p.code
@@ -736,7 +744,7 @@
       } else {
         stateLine = '<div class="kv"><span>이용 만료일</span><b>' + fmtDate(sub.expiresAt) + " · 자동갱신 없음</b></div>";
       }
-      stateLine += '<div class="kv"><span>등록 방식</span><b>계좌이체 이용권 (' + (sub.voucher || "-") + ")</b></div>";
+      stateLine += '<div class="kv"><span>등록 방식</span><b>' + (sub.mode === "free" ? "무료 이용권" : "계좌이체 이용권") + ' (' + (sub.voucher || "-") + ")</b></div>";
     } else {
       stateLine = '<div class="kv"><span>구독 상태</span><b>구독 없음 (무료 회원)</b></div>';
     }
