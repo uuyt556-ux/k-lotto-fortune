@@ -1,8 +1,8 @@
 /*! mudang.js — 복채로또 '신비로운 1:1 무당 점사 상담소' v2.1
  *  · 질문 열 가지를 늘어놓던 목록을 걷어 내고, 직접 쓰는 1:1 채팅창(최대 열 번)으로 바꿨습니다.
- *  · [🔔 물어보기]를 누르면 놋방울 소리(Web Audio 합성)가 딸랑~ 딸랑~ 딸랑~ 울리고,
- *    적은 말에서 의도와 핵심 단어를 읽어 저장된 사주(일간·오행·용신)·2027 정미년 세운·오늘 일진을
- *    얹은 답을 무당 말투로 풀어 줍니다.
+ *  · [🔔 물어보기]를 누르면 실제 놋방울 녹음(assets/mudang-bell.wav)이 딸랑~ 딸랑~ 딸랑~ 울리고,
+ *    적은 말에서 의도와 핵심 단어를 읽어 사주·내년 흐름·오늘 기운을 얹은 답을
+ *    한자·전문 용어 없이 쉬운 말로 풀어 줍니다.
  */
 (function (global) {
   "use strict";
@@ -32,6 +32,8 @@
   };
 
   var EH = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
+  /* 쉬운 말 — 한자·전문 용어 대신 일상어로 */
+  var PLAIN = { 목: "나무", 화: "불", 토: "흙", 금: "쇠", 수: "물" };
   var COLOR = { 목: "청록색", 화: "붉은색", 토: "노란색", 금: "흰색·금색", 수: "검정·남색" };
   var DIR = { 목: "동쪽", 화: "남쪽", 토: "중앙·집 안", 금: "서쪽", 수: "북쪽" };
   var TIME = {
@@ -74,43 +76,7 @@
     neutral: "오늘은 잔잔한 날이다. 루틴을 지키는 것이 가장 좋은 점사다."
   };
 
-  /* ───────── 무당 말투 ───────── */
-  var OPEN = {
-    male: [
-      "허— 향이 한 번 크게 흔들렸구나. 그대 물음은 신이 먼저 들었다.",
-      "앉게. 촛불을 보게, 불꽃이 그대 쪽으로 눕는구나.",
-      "방울을 흔들어 보니 소리가 길게 남는구나. 좋은 물음이다.",
-      "…조용히 하게. 지금 그대 사주에서 말이 나오고 있으니.",
-      "신령이 내려앉았다. 그대는 묻고, 나는 그 소리만 옮길 뿐이다.",
-      "어두운 방에 촛불 하나면 족하지. 그대 물음부터 펼쳐 보자."
-    ],
-    female: [
-      "어머, 방울이 먼저 울었네. 그대 마음, 벌써 알아들은 모양이지?",
-      "그대, 눈을 감아. 내가 사주를 펴 볼 테니 숨을 고르렴.",
-      "아이고야— 오늘 들어온 물음 중에 제일 밝은 기운이야, 이건.",
-      "촛불이 반짝했네. 그대에게 할 말이 있다는 뜻이지.",
-      "자, 손 내밀어. 내 방울 소리만 따라오면 돼.",
-      "이건 그냥 지나칠 물음이 아니야. 한 글자도 흘리지 마."
-    ]
-  };
-  var CLOSE = {
-    male: [
-      "…이것이 오늘 그대 사주에서 읽힌 바다. 나머지는 그대 몫이다.",
-      "신은 말을 아끼라고 했다. 그르지 말고 새겨라.",
-      "촛불이 다 타기 전에 하나만 정하라. 하나면 족하다.",
-      "허— 무겁게 들어라. 무거운 말이 오래 남는다.",
-      "방울 소리 여운이 길다. 그 여운이 곧 그대 답이다."
-    ],
-    female: [
-      "…이만큼이 오늘 그대에게 열린 말이야. 나머지는 그대가 골라.",
-      "내 말이 다 맞을 필요는 없어. 다만 마음에 걸리는 한 줄은 진짜야.",
-      "방울 소리 여운이 남았지? 그 여운이 그대 답이야.",
-      "오늘은 여기까지. 촛불이 꺼지기 전에 한 번만 더 생각해 봐.",
-      "그대가 이미 알고 있던 걸, 내가 방울로 대신 울린 것뿐이야."
-    ]
-  };
-
-  var NUDGE = "그대 생년월일은 아직 이 방에 들어오지 않았다. 넣어 주면 그대 일간과 용신을 얹어 다시 봐 주마.";
+  var NUDGE = "그대 생년월일이 아직 이 방에 없다. 넣어 주면 그대에게 맞는 기운과 내년 흐름을 얹어 다시 봐 주마.";
 
   var state = {
     cast: "male", typing: false, timer: null, seed: 1, inited: false,
@@ -155,6 +121,8 @@
     if (b) return "지지에서";
     return "";
   }
+  /* '북쪽'처럼 이미 쪽으로 끝나는 방위에 '쪽'을 또 붙이지 않습니다 */
+  function side(d) { return /(쪽|안)$/.test(String(d)) ? String(d) : String(d) + " 쪽"; }
   function dayKey() {
     var d = new Date();
     return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
@@ -173,7 +141,8 @@
     return { birth: birth, a: a, f: f, ny: ny, gender: gender };
   }
 
-  /* ───────── 놋방울 소리 — Web Audio 합성 (외부 파일 없음) ───────── */
+  /* ───────── 놋방울 소리 — 실제 방울 녹음(assets/mudang-bell.wav), 실패하면 합성음 ───────── */
+  var BELL_SRC = "assets/mudang-bell.wav?v=41";
   var Bell = (function () {
     var AC = global.AudioContext || global.webkitAudioContext;
     var ac = null, master = null, verb = null;
@@ -282,8 +251,8 @@
       } catch (e) {}
     }
 
-    function ring() {
-      if (!enabled) return false;
+    /* 음원이 없거나 막힐 때만 쓰는 합성 방울 */
+    function synth() {
       if (!ensure()) return false;
       var t0 = ac.currentTime + 0.01;
       strike(t0, 0.12, 1480, -0.14);
@@ -292,9 +261,43 @@
       return true;
     }
 
+    var el = null, elBroken = false;
+
+    function ensureSample() {
+      if (el || elBroken) return el;
+      var A = global.Audio;
+      if (!A) { elBroken = true; return null; }
+      try {
+        el = new A(BELL_SRC);
+        el.preload = "auto";
+        el.volume = 0.95;
+        el.addEventListener("error", function () { elBroken = true; });
+        try { el.load(); } catch (e) {}
+      } catch (e) { el = null; elBroken = true; }
+      return el;
+    }
+
+    function playSample() {
+      var au = ensureSample();
+      if (!au || elBroken) return false;
+      try {
+        au.currentTime = 0;
+        var p = au.play();
+        if (p && p.catch) p.catch(function () { synth(); });   /* 자동재생 차단·디코드 실패 → 합성음 */
+        return true;
+      } catch (e) { return false; }
+    }
+
+    function ring() {
+      if (!enabled) return false;
+      if (playSample()) return true;
+      return synth();
+    }
+
     return {
       ring: ring,
-      unlock: function () { return ensure(); },
+      unlock: function () { ensureSample(); return ensure(); },
+      load: ensureSample,
       setOn: function (v) { enabled = !!v; store(LS_SOUND, enabled); return enabled; },
       isOn: function () { return enabled; }
     };
@@ -368,116 +371,66 @@
     };
   }
 
-  /* ───────── 말투 도우미 ───────── */
-  function echo(m) {
-    var kw = m.kw ? "'" + m.kw + "'" : "그 물음";
-    var lines = state.cast === "female" ? [
-      kw + " — 그 말, 오늘 향에 오래 남을 말이야. ",
-      kw + "? 그 물음, 벌써 향에 섞여 있었어. ",
-      kw + " — 향이 그쪽으로 기울었어. 그 얘기부터 풀어 볼까. "
-    ] : [
-      kw + " — 그 말에 방울이 두 번 울렸다. ",
-      "허, " + kw + " — 그대 마음이 먼저 이 방에 들어왔구나. ",
-      kw + " — 촛불이 그쪽으로 한 번 기울었다. 물을 만한 말이지. "
-    ];
-    return pick(lines, m.seed + state.seed);
+  /* ───────── 쉬운 말 도우미 ───────── */
+  function mtext(arr) {
+    var ms = (arr || []).map(function (x) { return (x && x.m) ? x.m : x; }).filter(Boolean);
+    if (!ms.length) return "";
+    return ms.map(function (m) { return m + "월"; }).join(", ");
   }
-
+  function yearWord() {
+    var y = new Date().getFullYear();
+    if (y === 2027) return "올해";
+    if (y === 2026) return "내년";
+    return "2027년";
+  }
   function noSaju(m, name, tip, q) {
     return {
-      t: echo(m) + name + "은 그대 사주를 펼쳐야 정확히 읽힌다. 다만 지금 말해 줄 수 있는 것은 있다. " + tip + " " + NUDGE,
-      q: q || "오늘 안에 끝낼 한 가지를 정하라. 그것이 그대의 비책이다."
+      t: "그대 생년월일이 아직 이 방에 없으니 " + name + "은 일반론으로만 말해 주마. " + tip + " " + NUDGE,
+      q: q || "오늘 안에 끝낼 한 가지를 정하라. 그것이 그대 답이다."
     };
   }
 
-  function todayLine(f) {
-    if (!f) return "";
-    return "오늘은 " + f.gz.hanja + "일 — " + f.relText + ", 재물운 " + f.wealth + "점이다. ";
-  }
-
-  function goodBad(ny) {
-    var g = ny ? mon(ny.good) : "", b = ny ? mon(ny.caution) : "";
-    var t = "";
-    if (g) t += "기운이 트이는 달은 " + g + ". ";
-    if (b) t += b + "은 문이 닫히는 달이니 큰일은 그 앞 달로 미뤄라. ";
-    return t;
-  }
-
-  var SYMPTOM = [
-    { el: "화", re: /(잠|불면|수면|가슴|혈압|심장|두근|더위|화병|열)/ },
-    { el: "토", re: /(위|소화|속쓰|체중|복부|장|설사|변비|식욕|배)/ },
-    { el: "금", re: /(기침|목|폐|피부|알레르|비염|코|숨|기관지)/ },
-    { el: "수", re: /(허리|신장|콩팥|이명|귀|무릎|다리|부종|밤중)/ },
-    { el: "목", re: /(눈|간|옆구리|근육|힘줄|어깨|목덜미)/ }
-  ];
-  function symptomEl(raw) {
-    for (var i = 0; i < SYMPTOM.length; i++) {
-      if (SYMPTOM[i].re.test(raw)) return SYMPTOM[i].el;
-    }
-    return "";
-  }
-
-  /* ───────── 주제별 점사 ───────── */
-
-  /* 1. 재물 */
+  /* 1. 돈 */
   function bMoney(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
-    if (!a) return noSaju(m, "재물", "돈은 벌 때보다 지킬 때를 정하는 데서 갈린다. 새는 구멍 하나만 막아도 다음 달이 달라진다.", "벌 때보다 지킬 때를 정하라. 그 순서 하나가 그대 통장을 바꾼다.");
-    var jae = CON[a.dayEl], lack = a.lacking[0];
-    var t = echo(m) + "그대 일간은 " + a.dayStemName + " — 재물은 " + el(jae) + " 자리에서 붙는 사주다. ";
-    if (!ny) {
-      t += "정미년 세운은 아직 펼치지 못했으나, 재물은 때보다 그릇이 먼저다. ";
-    } else {
-      var where = roleWhere(ny, "재성");
-      t += where ? "정미년에는 그 재물 기운이 " + where + " 들어온다. 번 것이 그대로 남는 해다. "
-        : "정미년에는 재물이 세운으로 곧장 오지 않는다. 새 판을 벌이면 힘만 새고, 이미 벌여 둔 판에서 돈이 난다. ";
-      var w = ny.domains[0].score;
-      t += "올해 재물운은 " + w + "점. ";
-      t += w >= 78 ? "쥐는 힘이 있으니 들어온 것을 흘리지 않는 것이 관건이다. "
-        : w >= 68 ? "문이 반쯤 열려 있다. 크게 벌이기보다 새는 곳을 막아라. "
-          : "문이 좁은 해다. 벌기보다 지키는 쪽으로 잡아라. ";
-      t += goodBad(ny);
-      t += "용신 " + el(ny.yong) + "의 수 " + NUMS[ny.yong].slice(0, 3).join("·") + "는 그대 손에 붙는 수다. ";
+    if (!a) return noSaju(m, "돈", "돈은 버는 재주보다 지키는 습관에서 갈린다. 오늘 새는 곳 하나만 막아도 다음 달이 달라진다.", "버는 것보다 지키는 것부터 시작하라.");
+    var lack = a.lacking[0];
+    var score = ny ? ny.domains[0].score : 60;
+    var t = (score >= 72
+      ? yearWord() + "에는 돈이 들어오는 문이 열린다. 다만 들어온 돈을 쥐는 습관이 먼저다. "
+      : "지금은 버는 때가 아니라 지키는 때다. 새는 곳 하나만 막아도 그게 벌이가 된다. ");
+    t += "그대는 " + PLAIN[lack] + " 기운이 얇아서 돈이 들어와도 손에서 잘 빠져나간다. ";
+    if (ny) {
+      var good = mtext(ny.good), bad = mtext(ny.caution);
+      if (good) t += "돈이 크게 들어오는 때는 " + good + "이다. 그때 들어온 돈은 그달에 쓰지 말고 그대로 두어라. ";
+      if (bad) t += bad + "은 나가는 돈이 많은 달이니 큰 지출과 보증은 그 앞달로 미뤄라. ";
+      t += "돈을 불러오는 색은 " + COLOR[lack] + ", 방향은 " + DIR[lack] + "이다. 지갑 색부터 바꿔 보아라. ";
     }
     if (f) {
-      t += todayLine(f);
-      t += m.intent.when
-        ? "때를 물었으니 한마디 더 하지 — " + f.luckyTime + "에 " + f.luckyDir + "을 등지고 앉은 자리에서 정산하라. "
-        : "돈이 오가는 일은 " + f.luckyTime + "에 " + f.luckyDir + " 쪽 자리에서 처리하라. ";
+      t += "오늘 재물운은 " + f.wealth + "점, 돈이 저절로 붙는 날은 아니다. ";
+      t += "그래도 " + f.luckyTime + "에 " + side(f.luckyDir) + " 자리에서 정산하면 흐름이 풀린다. ";
     }
-    if (m.intent.amount) t += "얼마를 물었으니 수로 답하지 — 오늘 손에 붙는 수는 " + (f ? f.lucky.join("·") : NUMS[lack].slice(0, 3).join("·")) + ", 이 셋을 기준으로 잡아라. ";
-    t += "그리고 하나 — 들어온 돈의 셋 중 하나는 손대지 않는 통에 먼저 옮겨라. 그 한 칸이 그대 사주에서 " + obj(lack) + " 채우는 부적이 된다.";
-    var q;
-    if (ny && firstMonth(ny.good) && firstMonth(ny.caution)) {
-      q = firstMonth(ny.good) + "에 들어온 돈은 쥐고, " + firstMonth(ny.caution) + "에 나갈 돈은 미뤄라.";
-    } else if (ny && firstMonth(ny.good)) {
-      q = firstMonth(ny.good) + "에 들어온 돈은 쥐고, 나가는 돈은 그 앞 달에 정리하라.";
-    } else {
-      q = "오늘은 벌지 말고, 새는 것을 막아라.";
-    }
+    t += "하나만 지켜라. 들어온 돈의 셋 중 하나는 손대지 않는 통에 먼저 옮겨라. 그 한 칸이 통장을 바꾼다.";
+    var q = (ny && mtext(ny.good))
+      ? mtext(ny.good) + "에 들어온 돈은 쓰지 말고, " + (mtext(ny.caution) || "나가는 달") + "에 나갈 돈은 미뤄라."
+      : "오늘은 벌지 말고, 새는 곳부터 막아라.";
     return { t: t, q: q };
   }
 
-  /* 2. 횡재·로또 */
+  /* 2. 로또·횡재 */
   function bLotto(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
-    var t = echo(m);
-    var sat = new Date().getDay() === 6;
-    if (sat) t += "오늘은 토요일, 추첨의 밤이다. 방울이 유난히 길게 울렸다. ";
-    t += "횡재는 사주에 홈이 있어야 붙는 것이 아니다. 그날의 기운과 그 사람의 그릇이 맞아야 붙는다. ";
-    if (a) {
-      t += "그대는 " + subj(a.lacking[0]) + " 얇은 사주라, 그 기운이 도는 날에만 문이 열린다. ";
-      if (ny) t += "정미년 용신 " + el(ny.yong) + "의 수는 " + NUMS[ny.yong].slice(0, 4).join("·") + " — 이 넷을 축으로 삼아라. ";
-    }
+    var t = "오늘 로또는 재미로만 보아라. 크게 걸 날이 아니다. ";
+    t += "그대는 한 방에 크게 터지는 쪽보다 작은 재물이 쌓이는 쪽이다. ";
     if (f) {
-      t += todayLine(f);
-      t += "오늘 손에 붙는 수는 " + f.lucky.join("·") + ", 때는 " + f.luckyTime + ", 방위는 " + f.luckyDir + "다. ";
-      t += f.wealth >= 72
-        ? "기운은 나쁘지 않다. 다만 크게 걸면 그릇이 먼저 깨진다. "
-        : "오늘은 크게 걸 날이 아니다. 한 장으로 재미만 보아라. ";
+      t += "오늘 재물운은 " + f.wealth + "점이고, " + (REL_LINE[f.relation] || REL_LINE.neutral) + " ";
+      t += "그래도 오늘 손에 붙는 수는 " + f.lucky.join(", ") + "이다. 한 장, 재미로만. ";
+      t += "뽑는다면 " + f.luckyTime + "에 조용한 자리에서 골라라. ";
     }
-    if (m.intent.when) t += "때를 묻는다면 — 재물운이 70을 넘는 날, 그리고 그대 용신의 날이 겹치는 날이다. 그날 아니면 걸지 마라. ";
-    t += "무당이 늘 같은 말을 한다. 잃어도 하루가 흔들리지 않는 만큼만 걸어라. 그 선을 넘으면 횡재가 아니라 화가 들어온다.";
+    if (ny && mtext(ny.good)) {
+      t += yearWord() + "에는 큰 횡재보다 " + mtext(ny.good) + " 무렵의 작은 돈이 오래 남는다. ";
+    }
+    t += "잃어도 하루가 흔들리지 않는 만큼만 걸어라. 그 선을 넘으면 횡재가 아니라 화가 된다.";
     return { t: t, q: "오늘의 횡재는 '크게 한 번'이 아니라 '작게 몇 번'에 붙는다." };
   }
 
@@ -487,7 +440,7 @@
       "광고": "광고는 재물운이 70을 넘는 날에 걸고, 사흘 뒤 성과를 보아라. 첫날 반응이 없으면 예산을 늘리지 마라.",
       "마케팅": "마케팅은 문구보다 순서다. 상세페이지를 고치고, 그다음 가격, 마지막에 광고를 건드려라.",
       "쿠팡": "쿠팡은 노출보다 전환이다. 광고를 늘리기 전에 상세 첫 화면과 가격을 먼저 손봐라.",
-      "스토어": "스토어는 새 상품보다 잘 나가는 상품의 재고와 리뷰다. 그 둘을 채우면 저절로 돈이 돈다.",
+      "스토어": "스토어는 새 상품보다 잘 나가는 상품의 재고와 후기다. 그 둘을 채우면 돈이 저절로 돈다.",
       "유튜브": "영상은 한 편에 걸지 마라. 같은 주제로 세 편을 올려 무엇이 먹히는지 먼저 보아라.",
       "블로그": "글은 검색되는 제목 하나가 열 편을 먹여 살린다. 제목부터 다시 잡아라.",
       "쇼츠": "쇼츠는 첫 3초에 다 걸려 있다. 인사말을 지우고 결과부터 보여라.",
@@ -506,92 +459,85 @@
   function bBusiness(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
     if (!a) return noSaju(m, "사업", "벌인 일이 셋을 넘으면 그중 둘은 그대를 살리지 않고 시간을 먹는다. 하나만 남기고 나머지는 접어라.", "하나만 남기고 나머지는 접어라. 그 하나가 그대를 먹여 살린다.");
-    var gwan = CON_BY[a.dayEl];
-    var t = echo(m) + "일은 " + el(gwan) + " 기운이 그대를 누르는 자리다. ";
+    var score = ny ? ny.domains[1].score : 62;
+    var t = (score >= 76 ? "지금은 밀어붙여도 된다. 판을 키울 때다. "
+      : score >= 68 ? "지금은 새로 벌이기보다 벌여 둔 것을 끝내는 때다. "
+        : "새 판은 아직 이르다. 있는 손님과 상품에서 돈을 만들어라. ");
     if (ny) {
-      var where = roleWhere(ny, "관성");
-      t += where ? "정미년엔 그 기운이 세운으로 들어와 책임이 값으로 매겨진다. 맡은 만큼 이름이 남는 해다. "
-        : "정미년엔 책임이 세운으로 오지 않는다. 새로 크게 벌이기보다 벌여 둔 것을 끝내는 쪽이 남는다. ";
-      var w = ny.domains[1].score;
-      t += "올해 사업운은 " + w + "점. ";
-      t += w >= 76 ? "밀어붙여도 된다. 지금이 판을 키울 때다. "
-        : w >= 66 ? "속도를 줄이고 하나에 몰아라. 벌이면 중간에 힘이 빠진다. "
-          : "새 판은 이르다. 이미 있는 손님과 상품에서 돈을 만들어라. ";
-      t += goodBad(ny);
-      t += "값을 부르는 때는 " + (firstMonth(ny.good) || "기운이 트이는 달") + ", 힘을 빼는 때는 " + (firstMonth(ny.caution) || "닫히는 달") + "이다. ";
-      if (ny.dayClash) t += "다만 일지가 세운과 충이라 사람과 담당이 바뀌는 일이 생긴다. 구두 약속 말고 문서로 남겨라. ";
+      var good = mtext(ny.good), bad = mtext(ny.caution);
+      t += "사업운은 " + score + "점이다. ";
+      if (good) t += "값을 부를 때는 " + good + " — 미루면 그대 일은 값이 아니라 호의가 된다. ";
+      if (bad) t += bad + "은 정산이 어긋나는 때이니 새 계약은 그 앞달에 끝내라. ";
+      if (ny.dayClash) t += "사람과 담당이 바뀌는 일이 생기니 구두 약속 말고 문서로 남겨라. ";
     }
-    if (f) {
-      t += todayLine(f);
-      t += "결제와 계약은 " + f.luckyTime + "에 " + f.luckyDir + " 쪽에서 끝내라. ";
-    }
+    if (f) t += "오늘 재물운은 " + f.wealth + "점, 결제와 계약은 " + f.luckyTime + "에 끝내라. ";
     var tip = bizTip(m);
     if (tip) t += tip + " ";
-    t += "그리고 잊지 마라 — 사업은 기운이 아니라 장부에서 갈린다. 오늘 장부에 안 적힌 약속은 내일 그대 목을 조른다.";
+    t += "사업은 기운이 아니라 장부에서 갈린다. 장부에 안 적힌 약속은 내일 그대 목을 조른다.";
     return {
       t: t,
-      q: ny && ny.domains[1].score >= 76
-        ? (firstMonth(ny.good) || "지금") + "에 값을 불러라. 미루면 그대 일은 값이 아니라 호의가 된다."
+      q: score >= 76 ? (ny && mtext(ny.good) ? mtext(ny.good) : "지금") + "에 값을 불러라. 미루면 값이 아니라 호의가 된다."
         : "지금은 벌이지 말고 끝내라. 끝낸 일 하나가 새 일 셋보다 그대를 살린다."
     };
   }
 
-  /* 4. 일·직장 */
+  /* 4. 직장·이직 */
   function bWork(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
-    if (!a) return noSaju(m, "일·직장", "지금 자리가 그대를 살리는지는 그 자리에서 무엇을 배우는지로 갈린다. 배울 것이 없으면 이미 답이 나온 것이다.", "옮길 때는 값이 아니라 배울 것을 보아라.");
-    var gwan = CON_BY[a.dayEl];
-    var t = echo(m) + "직장은 " + el(gwan) + " 기운의 자리, 그대를 누르면서 값으로 바꿔 주는 곳이다. ";
+    if (!a) return noSaju(m, "일", "지금 자리가 그대를 살리는지는 그 자리에서 무엇을 배우는지로 갈린다. 배울 게 없으면 이미 답이 나온 것이다.", "옮길 때는 값이 아니라 배울 것을 보아라.");
+    var score = ny ? ny.domains[1].score : 60;
+    var kws = m.kws.join(" ");
+    var isMove = kws.indexOf("이직") >= 0 || kws.indexOf("퇴사") >= 0 || kws.indexOf("사직") >= 0;
+    var isPerson = /(상사|부장|팀장|동료|관계|갈등|힘들|사이)/.test(m.raw);
+    var t;
+    if (isPerson) {
+      t = "그 사람과의 일은 그대 잘못이 아니다. ";
+      t += "그 사람은 이렇다 — " + (PERSON_GI[ny ? ny.gi : a.lacking[0]] || "") + " ";
+      t += "맞히려 들지 말고 물어서 확인하라. 말을 절반으로 줄이면 그 판에서 이긴다. ";
+    } else if (isMove) {
+      t = (score >= 74 ? "옮기는 건 서두를 일이 아니다. 지금 자리에서 이름을 남길 때다. " : "지금은 옮겨도 될 때가 아니다. 실력을 쌓는 쪽이 남는다. ");
+    } else {
+      t = (score >= 74 ? "지금 자리에서 값을 인정받는 때다. " : "지금은 실력을 쌓는 때다. ");
+    }
     if (ny) {
-      var where = roleWhere(ny, "관성");
-      t += where ? "정미년엔 그 기운이 " + where + " 들어와 맡은 자리가 값으로 매겨진다. 이름을 남길 해다. "
-        : "정미년엔 관성이 세운으로 곧장 오지 않는다. 자리를 넓히기보다 실력을 쌓는 해로 잡아라. ";
-      t += "올해 일운은 " + ny.domains[1].score + "점. ";
-      t += ny.dayClash ? "일지가 충이라 담당과 사람이 바뀌는 일이 생긴다. 새 자리 제안은 문서로 받아라. " : "사람이 크게 흔들리지는 않는다. 그래서 그대 말이 오래 남는다. ";
-      t += goodBad(ny);
+      var good = mtext(ny.good), bad = mtext(ny.caution);
+      t += "일운은 " + score + "점. ";
+      if (good) t += "움직이기 좋은 때는 " + good + ". ";
+      if (bad) t += bad + "은 말이 커지는 때이니 그때는 조용히 지나가라. ";
+      if (ny.dayClash) t += "담당이 바뀌는 일이 생기니 새 제안은 문서로 받아라. ";
     }
-    if (/(상사|부장|팀장|동료|관계|갈등|힘들|사이)/.test(m.raw)) {
-      var gi = ny ? ny.gi : a.lacking[0];
-      t += "사람을 물었으니 — 그대를 누르는 기운은 " + el(gi) + "이다. " + (PERSON_GI[gi] || "") + " ";
-      t += "그 사람 앞에서는 맞히려 들지 말고, 물어서 확인하라. " + (mon(ny ? ny.caution : []) || "흔들리는 달") + "에는 말을 절반으로 줄여라. ";
+    if (isMove) {
+      t += "옮긴다면 " + (ny && mtext(ny.good) ? mtext(ny.good) : "흐름이 트이는 때") + "에 정하고, 나오는 건 월급날이 지난 뒤가 좋다. ";
+      t += "새 자리에서는 연봉을 먼저 말하지 말고, 그대가 무엇을 내놓을지 먼저 말하게 하라. 그 순서가 값을 바꾼다. ";
     }
-    if (m.kws.join(" ").indexOf("이직") >= 0 || m.kws.join(" ").indexOf("퇴사") >= 0 || m.kws.join(" ").indexOf("사직") >= 0) {
-      t += "이직을 물었으니 — 옮기는 때는 " + (ny && firstMonth(ny.good) ? firstMonth(ny.good) : "기운이 트이는 달") + ", 나오는 때는 월급날이 지난 뒤다. ";
-      t += "새 자리에서는 연봉을 먼저 말하지 말고, 그대가 무엇을 내놓을지 먼저 말하게 하라. 그 순서가 값를 바꾼다. ";
+    if (kws.indexOf("연봉") >= 0 || kws.indexOf("승진") >= 0) {
+      t += "값을 부를 때는 숫자보다 지난해 남긴 것부터 보여 주고, 그다음 숫자를 불러라. ";
     }
-    if (m.kws.join(" ").indexOf("연봉") >= 0 || m.kws.join(" ").indexOf("승진") >= 0) {
-      t += "값을 부르는 자리라면 — 숫자를 먼저 말하지 말고, 지난해 그대가 남긴 것부터 세어 보여라. 그다음 숫자를 불러라. ";
-    }
-    if (f) {
-      t += todayLine(f);
-      t += "말이 오가는 일은 " + f.luckyTime + "에 하라. " + f.luckyDir + " 쪽에서 만난 사람이 그대 편이 된다. ";
-    }
-    t += "직장에서 그대를 살리는 것은 재주가 아니라 기록이다. 오늘 한 줄이라도 남겨라.";
+    if (f) t += "말이 오가는 일은 " + f.luckyTime + "에 하라. " + side(f.luckyDir) + "에서 만난 사람이 그대 편이 된다. ";
+    t += "직장에서 그대를 살리는 건 재주가 아니라 기록이다. 오늘 한 줄이라도 남겨라.";
     return {
       t: t,
-      q: ny && ny.domains[1].score >= 74 ? "값을 부르는 것을 미루지 마라. 미룬 값은 호의가 된다." : "지금은 옮기지 말고, 그 자리에서 이름을 남겨라."
+      q: score >= 74 ? "값을 부르는 것을 미루지 마라. 미룬 값은 호의가 된다." : "지금은 옮기지 말고, 그 자리에서 이름을 남겨라."
     };
   }
 
   /* 5. 시험·공부 */
   function bExam(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
-    if (!a) return noSaju(m, "시험·공부", "합격은 재주보다 리듬이다. 같은 시간에 앉는 습관 하나가 성적을 바꾼다.", "매일 같은 시각에 앉아라. 그 하나가 합격을 부른다.");
+    if (!a) return noSaju(m, "공부", "합격은 재주보다 리듬이다. 같은 시간에 앉는 습관 하나가 성적을 바꾼다.", "매일 같은 시각에 앉아라. 그 하나가 합격을 부른다.");
     var inEl = GEN_BY[a.dayEl];
-    var t = echo(m) + "공부는 " + el(inEl) + " 기운, 그대를 살리는 어머니의 자리다. ";
-    t += "그대 사주에서 " + top(inEl) + " " + (a.counts[inEl] || 0) + "자다. ";
-    t += (a.counts[inEl] || 0) >= 2 ? "받쳐 주는 힘이 있으니 앉기만 하면 성적이 따라온다. " : "받쳐 주는 힘이 얇으니 시간을 늘리기보다 자리를 바꿔라. ";
-    t += "집중이 트이는 시간은 " + TIME[inEl] + ", 방위는 " + DIR[inEl] + ", 색은 " + COLOR[inEl] + "이다. ";
+    var score = ny ? ny.domains[1].score : 63;
+    var t = (score >= 72 ? "합격할 힘은 있다. 문제는 재주가 아니라 자리다. " : "지금은 시간을 늘리기보다 자리를 바꿔야 한다. ");
+    t += "그대에게 공부를 도와주는 건 " + PLAIN[inEl] + " 기운이다. ";
+    t += "집중이 잘 되는 시간은 " + TIME[inEl] + ", 방향은 " + DIR[inEl] + ", 색은 " + COLOR[inEl] + "이다. ";
     if (ny) {
-      t += "올해 학업운은 " + ny.domains[1].score + "점. ";
-      t += goodBad(ny);
-      if (ny.dayClash) t += "일지가 충이라 시험 당일 변수가 생길 수 있다. 그날은 평소보다 일찍 움직여라. ";
+      var good = mtext(ny.good), bad = mtext(ny.caution);
+      t += "학업운은 " + score + "점. ";
+      if (good) t += "결과가 잘 나오는 때는 " + good + ". ";
+      if (bad) t += bad + "은 집중이 흐트러지니 시험 일정은 그 앞뒤로 잡아라. ";
     }
-    if (f) {
-      t += todayLine(f);
-      t += "오늘 손에 붙는 수는 " + f.lucky.join("·") + ". ";
-    }
-    t += "무당의 비책은 하나다 — 오답부터 다시 보아라. 맞은 것을 또 보는 시간이 그대를 가장 많이 속인다.";
+    if (f) t += "오늘 행운의 수는 " + f.lucky.join(", ") + ". ";
+    t += "비책은 하나다. 오답부터 다시 봐라. 맞은 것만 다시 보는 시간이 그대를 가장 많이 속인다.";
     return {
       t: t,
       q: "매일 " + TIME[inEl].split("(")[0] + "에 앉아라. 그 시간이 그대 합격의 방이다."
@@ -601,34 +547,31 @@
   /* 6. 인연·연애 */
   function bLove(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
-    if (!a) return noSaju(m, "인연", "인연은 새로 찾는 것이 아니라 이미 지나간 자리에서 다시 부르는 것이다. 잊지 못한 이름 하나가 그대 사주다.", "새 사람을 찾기 전에, 잊지 못한 사람의 이름을 한 번 불러 보라.");
-    var spouseRole = c.gender === "female" ? "관성" : "재성";
+    if (!a) return noSaju(m, "인연", "인연은 새로 찾는 것이 아니라 이미 지나간 자리에서 다시 부르는 것이다. 잊지 못한 이름 하나가 그대 답이다.", "새 사람을 찾기 전에, 잊지 못한 사람의 이름을 한 번 불러 보라.");
     var spouseEl = c.gender === "female" ? CON_BY[a.dayEl] : CON[a.dayEl];
-    var t = echo(m) + "인연은 " + el(spouseEl) + " 기운에서 온다. 색은 " + COLOR[spouseEl] + ", 방위는 " + DIR[spouseEl] + " — 그쪽에서 걸어오는 사람, 혹은 그대가 먼저 건네야 하는 자리다. ";
+    var score = ny ? ny.domains[3].score : 64;
+    var t = (ny && ny.harmony ? "오래가는 인연이 붙는 때다. 서두르지 않아도 된다. "
+      : ny && ny.dayClash ? "짧게 스치는 인연이 많다. 붙잡으려 할수록 멀어진다. "
+        : "크게 흔들리지 않는다. 자주 보는 사람에게 마음이 붙는다. ");
+    t += "그대에게 인연이 오는 색은 " + COLOR[spouseEl] + ", 방향은 " + DIR[spouseEl] + "이다. ";
     if (ny) {
-      var where = roleWhere(ny, spouseRole);
-      t += where ? "정미년엔 그 기운이 " + where + " 들어와 인연이 실제 모습을 드러낸다. " : "정미년엔 그 기운이 세운으로 곧장 오지 않는다. 소개와 재회처럼 이미 있던 길로 온다. ";
-      t += "올해 연운은 " + ny.domains[3].score + "점. ";
-      t += ny.harmony ? "일지가 세운과 화합하니 오래가는 인연이 붙는다. 서두르지 않아도 된다. "
-        : ny.dayClash ? "일지가 충이라 짧게 스치는 인연이 많다. 붙잡으려 할수록 멀어진다. "
-          : "크게 요동치지 않으니 자주 보는 사람에게 마음을 두어라. ";
-      t += goodBad(ny);
+      var good = mtext(ny.good), bad = mtext(ny.caution);
+      t += "연운은 " + score + "점. ";
+      if (good) t += "만남이 트이는 때는 " + good + ". ";
+      if (bad) t += bad + "에는 서두르지 마라. 그때 만난 사람은 오래가지 않는다. ";
     }
     if (m.raw.indexOf("이별") >= 0 || m.raw.indexOf("재회") >= 0 || m.raw.indexOf("헤어") >= 0) {
-      t += "이별을 물었으니 — 붙잡는 때가 아니라 정리하는 때다. 그 사람에게 마지막 한 마디를 남겨라. 말이 안 남으면 그 자리가 평생 남는다. ";
+      t += "이별을 물었으니 — 지금은 붙잡는 때가 아니라 정리하는 때다. 마지막 한 마디를 남겨라. 말이 안 남으면 그 자리가 평생 남는다. ";
     } else if (m.raw.indexOf("결혼") >= 0 || m.raw.indexOf("배우자") >= 0 || m.raw.indexOf("상견례") >= 0) {
-      t += "혼인을 물었으니 — 때는 " + (ny && firstMonth(ny.good) ? firstMonth(ny.good) : "기운이 트이는 달") + "이다. 그 전에 두 집의 말보다 두 사람의 말이 먼저 오게 하라. ";
+      t += "혼인을 물었으니 — 두 집의 말보다 두 사람의 말이 먼저 오게 하라. 그 순서가 오래 간다. ";
     } else if (m.raw.indexOf("썸") >= 0 || m.raw.indexOf("고백") >= 0) {
-      t += "고백을 물었으니 — 때는 " + TIME[spouseEl] + ", 자리는 " + DIR[spouseEl] + " 쪽이다. 그대 이야기를 절반만 하고, 나머지는 그 사람이 묻게 하라. ";
+      t += "고백을 물었으니 — 때는 " + TIME[spouseEl] + ", 자리는 " + DIR[spouseEl] + "이다. 그대 이야기를 절반만 하고 나머지는 그 사람이 묻게 하라. ";
     }
-    if (f) {
-      t += todayLine(f);
-      t += "만남은 " + f.luckyTime + ", " + f.luckyDir + " 쪽 자리가 좋다. ";
-    }
+    if (f) t += "오늘 만남은 " + f.luckyTime + ", " + side(f.luckyDir) + " 자리가 좋다. ";
     t += "인연은 잡는 것이 아니라 곁에 두는 것이다. 오늘 한 사람에게 마음을 반쯤만 보여라.";
     return {
       t: t,
-      q: (ny && firstMonth(ny.good) ? firstMonth(ny.good) : "그 달") + "에 만난 사람에게는 그대 이야기를 절반만 하라. 나머지는 그 사람이 물어 오게 하라."
+      q: (ny && mtext(ny.good) ? mtext(ny.good) : "그때") + "에 만난 사람에게는 그대 이야기를 절반만 하라. 나머지는 그 사람이 물어 오게 하라."
     };
   }
 
@@ -636,24 +579,34 @@
   function bFamily(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
     if (!a) return noSaju(m, "가족", "가족의 문제는 대개 돈과 말에서 온다. 그 둘을 나눠 놓으면 절반은 풀린다.", "돈과 말을 한자리에서 꺼내지 마라.");
-    var t = echo(m);
-    t += "가족은 그대 사주에서 " + el(a.strongest[0]) + "의 자리 — 가까울수록 그 기운이 세게 부딪힌다. ";
-    t += "그대에게 얇은 " + el(a.lacking[0]) + "이 가족 사이에서 자꾸 채워지려 한다. 그래서 그대가 더 챙기게 된다. ";
+    var t = (ny && ny.dayClash ? "요즘 가족과 말이 자주 어긋난다. 말을 줄이는 게 먼저다. " : "가족 사이는 크게 흔들리지 않는다. 다만 오해가 오래 남는다. ");
+    t += "가족 문제는 대개 돈과 말에서 온다. 그 둘을 한자리에서 꺼내면 가족도 남이 된다. ";
     if (ny) {
-      t += "정미년 가정운은 " + (ny.dayClash ? "흔들리는 해" : ny.harmony ? "화합하는 해" : "잔잔한 해") + "다. ";
-      if (ny.dayClash) t += "일지가 충이라 가까운 사람과의 말이 크게 번지기 쉽다. 말을 절반으로 줄이고 정산은 문서로 남겨라. ";
-      t += goodBad(ny);
+      var bad = mtext(ny.caution), good = mtext(ny.good);
+      if (good) t += "마음을 열기 좋은 때는 " + good + ". ";
+      if (bad) t += bad + "에는 말을 절반으로 줄이고 정산과 약속만 문서로 남겨라. ";
     }
     if (m.raw.indexOf("아들") >= 0 || m.raw.indexOf("딸") >= 0 || m.raw.indexOf("자녀") >= 0 || m.raw.indexOf("아이") >= 0) {
-      var childEl = c.gender === "female" ? GEN[a.dayEl] : CON_BY[a.dayEl];
-      t += "자녀는 " + el(childEl) + " 기운으로 온다. 그 아이에게는 그대 방식이 아니라 그 아이의 방식으로 말해라 — " + TIP[childEl] + " ";
+      t += "아이에게는 그대 방식이 아니라 그 아이의 방식으로 말해라. ";
     }
-    if (f) {
-      t += todayLine(f);
-      t += "가족과의 말은 " + f.luckyTime + "에 하라. 저녁 늦게 꺼내면 같은 말도 다르게 들린다. ";
-    }
-    t += "가족에게는 맞히려 들지 마라. 이기는 말 한 마디가 삼 년을 갚는다.";
+    if (f) t += "가족과의 말은 " + f.luckyTime + "에 하라. 저녁 늦게 꺼내면 같은 말도 다르게 들린다. ";
+    t += "오늘은 맞히려 들지 마라. 이기는 말 한 마디가 삼 년을 갚는다.";
     return { t: t, q: "돈과 말을 한자리에서 꺼내지 마라. 그 둘이 겹치면 가족도 남이 된다." };
+  }
+
+  /* 몸에서 말한 증상을 오행 자리로 옮깁니다 */
+  var SYMPTOM = [
+    { el: "화", re: /(잠|불면|수면|가슴|혈압|심장|두근|더위|화병|열)/ },
+    { el: "토", re: /(위|소화|속쓰|체중|복부|장|설사|변비|식욕|배)/ },
+    { el: "금", re: /(기침|목|폐|피부|알레르|비염|코|숨|기관지)/ },
+    { el: "수", re: /(허리|신장|콩팥|이명|귀|무릎|다리|부종|밤중)/ },
+    { el: "목", re: /(눈|간|옆구리|근육|힘줄|어깨|목덜미)/ }
+  ];
+  function symptomEl(raw) {
+    for (var i = 0; i < SYMPTOM.length; i++) {
+      if (SYMPTOM[i].re.test(raw)) return SYMPTOM[i].el;
+    }
+    return "";
   }
 
   /* 8. 건강 */
@@ -664,45 +617,45 @@
       return noSaju(m, "건강", "몸은 그대가 미루는 것을 가장 오래 기억한다. 잠이 먼저 무너지고, 그다음이 소화다.", "잠이 6시간 아래로 내려간 날이 사흘이면 그 주 결정은 모두 미뤄라.");
     }
     var weak = sym || a.lacking[0];
-    var t = echo(m);
-    t += "몸에서 먼저 신호가 오는 곳은 " + BODY[weak] + " — " + subj(weak) + " 얇은 사주다. ";
-    if (sym) t += "그대가 꺼낸 그 말, " + el(sym) + "의 자리에서 온 것이다. ";
-    t += "정미년은 불과 흙이 그대를 쓰는 해라, 잠이 먼저 무너지고 그다음이 소화다. ";
+    var score = ny ? ny.domains[2].score : 64;
+    var t = (score >= 72 ? "버티는 힘은 있다. 다만 버티는 걸 건강이라 부르면 안 된다. " : "지금은 무리한 일정부터 줄여야 한다. ");
+    t += "몸에서 먼저 신호가 오는 곳은 " + BODY[weak] + "이다. ";
+    if (sym) t += "그대가 말한 그 증상도 같은 자리에서 온다. ";
     if (ny) {
-      t += "올해 건강운은 " + ny.domains[2].score + "점. ";
-      t += ny.domains[2].score >= 72 ? "버티는 힘은 있다. 다만 버티는 것을 건강이라 부르면 안 된다. " : "기운이 얇은 해다. 무리한 일정은 먼저 줄여라. ";
-      t += goodBad(ny);
+      var good = mtext(ny.good), bad = mtext(ny.caution);
+      t += "건강운은 " + score + "점. ";
+      if (good) t += "몸이 편해지는 때는 " + good + ". ";
+      if (bad) t += bad + "에는 일정을 줄여라. ";
     }
     t += TIP[weak] + " ";
-    t += "숨이 끊기는 운동(빠르게 걷기·계단)을 주 세 번. 그게 이 사주에 맞는 약이다.";
-    if (f) {
-      t += " 오늘 " + f.gz.hanja + "일은 " + f.relText + " — " + (f.relation === "controlled" ? "몸이 눌리는 날이니 저녁 일정은 비워 두어라. " : "무리하지 않으면 괜찮은 날이다. ");
-    }
+    t += "잠드는 시각과 식사 시각을 먼저 고정하라. 그 둘이 흔들리면 어떤 약도 듣지 않는다. ";
+    t += "숨이 끊기는 운동(빠르게 걷기·계단)을 주 세 번. 그게 지금 그대에게 맞는 약이다.";
+    if (f && f.relation === "controlled") t += " 오늘은 몸이 눌리는 날이니 저녁 일정은 비워 두어라.";
     return { t: t, q: "잠을 줄여 벌어들인 돈은 나중에 잠으로 갚아야 한다. 오늘은 11시 전에 누워라." };
   }
 
   /* 9. 이사·집 */
   function bMove(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
-    if (!a) return noSaju(m, "이사·집", "집은 값보다 방위와 채광이다. 아침 햇빛이 드는 쪽을 골라라. 이사는 그다음이다.", "아침 햇빛이 드는 집을 골라라. 값은 그다음이다.");
+    if (!a) return noSaju(m, "이사·집", "집은 값보다 방향과 햇빛이다. 아침 햇빛이 드는 쪽을 골라라. 이사는 그다음이다.", "아침 햇빛이 드는 집을 골라라. 값은 그다음이다.");
     var yong = ny ? ny.yong : a.lacking[0];
-    var t = echo(m);
-    t += "집과 터는 " + el("토") + "의 자리, 그대에게는 " + el(yong) + "의 방위가 살리는 자리다. ";
-    t += "그대가 살 집은 " + DIR[yong] + " 쪽, 색은 " + COLOR[yong] + ", 문은 " + TIME[yong].split("(")[0] + "에 여는 집이 좋다. ";
+    var t = (ny && ny.dayClash ? "이사는 서두르면 탈이 난다. 계약 전에 한 번 더 확인하라. " : "이사는 자리가 잡히는 때다. 다만 계약서가 먼저다. ");
+    t += "그대를 살리는 방향은 " + DIR[yong] + ", 색은 " + COLOR[yong] + "이다. 그쪽 집부터 보아라. ";
     if (ny) {
-      t += "정미년 이사운은 " + (ny.dayClash ? "변수가 있는 해" : ny.harmony ? "자리가 잡히는 해" : "무난한 해") + ". ";
-      t += "계약은 " + (firstMonth(ny.good) || "기운이 트이는 달") + "에, " + (firstMonth(ny.caution) || "닫히는 달") + "에는 서명하지 마라. ";
-      t += "중개 수수료와 특약을 문서로 못 박아라. 그대 사주는 말로 한 약속에 자주 흔들린다. ";
+      var good = mtext(ny.good), bad = mtext(ny.caution);
+      if (good) t += "계약은 " + good + "에 하는 게 좋다. ";
+      if (bad) t += bad + "에는 서명하지 마라. ";
+      t += "중개 수수료와 특약은 문서로 못 박아라. 그대는 말로 한 약속에 자주 흔들린다. ";
     }
-    if (f) {
-      t += todayLine(f);
-      t += "집을 보러 가는 때는 " + f.luckyTime + ", " + f.luckyDir + " 쪽 집부터 보아라. ";
-      if (m.raw.indexOf("전세") >= 0 || m.raw.indexOf("월세") >= 0 || m.raw.indexOf("매매") >= 0) {
-        t += "보증금은 한 푼도 그 자리에서 정하지 마라. 하루 재우면 값이 달라진다. ";
-      }
+    if (f) t += "집을 보러 가는 때는 " + f.luckyTime + ", " + side(f.luckyDir) + " 집부터. ";
+    if (m.raw.indexOf("전세") >= 0 || m.raw.indexOf("월세") >= 0 || m.raw.indexOf("매매") >= 0) {
+      t += "보증금은 그 자리에서 정하지 마라. 하루 재우면 값이 달라진다. ";
     }
-    t += "터는 눈으로 보는 것이 아니라 발로 밟아 보는 것이다. 낮에 한 번, 밤에 한 번 가 보아라.";
-    return { t: t, q: DIR[yong] + " 쪽, " + (ny && firstMonth(ny.good) ? firstMonth(ny.good) : "트이는 달") + "에 계약하라. 그 전에는 서명하지 마라." };
+    t += "터는 눈이 아니라 발로 밟아 보는 것이다. 낮에 한 번, 밤에 한 번 가 보아라.";
+    return {
+      t: t,
+      q: DIR[yong] + " 쪽, " + (ny && mtext(ny.good) ? mtext(ny.good) : "트이는 때") + "에 계약하라. 그 전에는 서명하지 마라."
+    };
   }
 
   /* 10. 인간관계·구설 */
@@ -710,20 +663,17 @@
     var a = c.a, ny = c.ny, f = c.f;
     if (!a) return noSaju(m, "인간관계", "그대를 흔드는 사람은 늘 비슷한 얼굴로 온다. 처음엔 편인 척하고, 나중에 그대 말을 옮긴다.", "말은 줄이고 문서는 늘려라. 그게 그대의 방패다.");
     var gi = ny ? ny.gi : a.lacking[0];
-    var t = echo(m);
-    t += "그대 사주를 누르는 기운은 " + el(gi) + " — 그 기운의 사람이 그대 말을 흔든다. " + (PERSON_GI[gi] || "");
+    var t = (ny && ny.dayClash ? "요즘은 말이 크게 번지는 때다. 말을 절반으로 줄여라. " : "크게 번지지는 않는다. 다만 오해가 오래 남는다. ");
+    t += "그대를 흔드는 사람은 이렇다 — " + (PERSON_GI[gi] || "") + " ";
     if (ny) {
-      t += ny.dayClash ? "일지가 흔들리는 해라 가까운 사람과의 말이 크게 번지기 쉽다. " : "올해 그대 말은 크게 번지지 않는다. 다만 오해가 오래 남는다. ";
-      t += "흔들리는 달은 " + (mon(ny.caution) || "—") + ". 그 달엔 말을 절반으로 줄이고 정산과 약속만 문서로 남겨라. ";
+      var bad = mtext(ny.caution);
+      if (bad) t += "흔들리는 때는 " + bad + ". 그때는 정산과 약속만 문서로 남겨라. ";
     }
-    if (m.raw.indexOf("친구") >= 0) t += "친구라면 — 그 사람에게 돈 이야기를 꺼내는 순간 관계의 값이 매겨진다. 빌려주지도 말고 빌리지도 마라. ";
-    if (m.raw.indexOf("상사") >= 0 || m.raw.indexOf("부장") >= 0 || m.raw.indexOf("팀장") >= 0) t += "윗사람이라면 — 그 사람 앞에서 맞히려 들지 마라. 물어서 확인하는 사람이 결국 오래 간다. ";
-    if (m.raw.indexOf("동료") >= 0 || m.raw.indexOf("직장") >= 0) t += "동료라면 — 그 모임에서 그대 이야기를 가장 적게 한 사람이 그대 편이다. ";
-    if (f) {
-      t += todayLine(f);
-      t += "사람을 만나는 때는 " + f.luckyTime + ", " + f.luckyDir + " 쪽 자리를 피하면 구설이 덜 붙는다. ";
-    }
-    t += "구설은 막는 것이 아니라 재료를 주지 않는 것이다.";
+    if (m.raw.indexOf("친구") >= 0) t += "친구라면 — 돈 이야기를 꺼내는 순간 관계의 값이 매겨진다. 빌려주지도 말고 빌리지도 마라. ";
+    else if (m.raw.indexOf("상사") >= 0 || m.raw.indexOf("부장") >= 0 || m.raw.indexOf("팀장") >= 0) t += "윗사람이라면 — 그 앞에서 맞히려 들지 마라. 물어서 확인하는 사람이 결국 오래 간다. ";
+    else if (m.raw.indexOf("동료") >= 0 || m.raw.indexOf("직장") >= 0) t += "동료라면 — 그 모임에서 그대 이야기를 가장 적게 한 사람이 그대 편이다. ";
+    if (f) t += "사람을 만날 때는 " + f.luckyTime + ", " + side(f.luckyDir) + " 자리를 피하면 말이 덜 붙는다. ";
+    t += "구설은 막는 게 아니라 재료를 주지 않는 것이다.";
     return { t: t, q: "그 사람 앞에서 그대는 세 마디만 하라. 나머지는 그대 장부에 적어 두어라." };
   }
 
@@ -731,60 +681,56 @@
   function bTravel(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
     var yong = ny ? ny.yong : (a ? a.lacking[0] : "화");
-    var t = echo(m);
-    t += "길은 " + el(yong) + "의 방위로 열린다 — 그대에게는 " + DIR[yong] + " 쪽이 살리는 땅이다. ";
-    t += "때는 " + TIME[yong] + ", 움직이는 날은 그 시간에 집을 나서라. ";
+    var t = (ny && ny.dayClash ? "이번 이동은 변수가 생긴다. 하루 앞당겨 움직여라. " : "길은 무난하다. 다만 예약과 결제는 미리 끝내라. ");
+    t += "그대를 살리는 방향은 " + DIR[yong] + "이다. ";
+    t += "나서는 시간은 " + TIME[yong] + "이 좋다. ";
     if (ny) {
-      t += "정미년 이동운은 " + (ny.dayClash ? "변수가 많은 해" : "무난한 해") + "다. ";
-      if (ny.dayClash) t += "일지가 충이라 비행기·숙소 변수가 생긴다. 하루 앞당겨 도착하는 일정으로 잡아라. ";
-      t += goodBad(ny);
+      var good = mtext(ny.good), bad = mtext(ny.caution);
+      if (good) t += "떠나기 좋은 때는 " + good + ". ";
+      if (bad) t += bad + "에는 일정을 잡지 마라. ";
     }
-    if (f) {
-      t += todayLine(f);
-      t += "예약과 결제는 " + f.luckyTime + "에 끝내고, 출발 전날은 아무것도 사지 마라. ";
-    }
-    t += "낯선 땅에서 그대를 지키는 것은 지도가 아니라 사람이다. 숙소 주인에게 먼저 인사해 두어라.";
+    if (f) t += "예약과 결제는 " + f.luckyTime + "에 끝내고, 출발 전날은 아무것도 사지 마라. ";
+    t += "낯선 땅에서 그대를 지키는 건 지도가 아니라 사람이다. 숙소 주인에게 먼저 인사해 두어라.";
     return { t: t, q: DIR[yong] + " 쪽으로 떠나되, 출발은 " + TIME[yong].split("(")[0] + "에 하라." };
   }
 
-  /* 12. 사주 읽기 */
+  /* 12. 내 흐름 읽기 */
   function bSaju(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
     if (!a) {
-      return { t: echo(m) + "사주를 펼치려면 생년월일이 먼저다. " + NUDGE, q: "생년월일을 넣으면 그대 일간부터 읽어 주마." };
+      return { t: "그대 생년월일이 아직 이 방에 없으니 흐름을 펼칠 수가 없다. " + NUDGE, q: "생년월일을 넣으면 그대에게 맞는 기운부터 읽어 주마." };
     }
-    var t = echo(m);
-    t += "그대 일간은 " + a.dayStemName + ". 사주 여덟 자 가운데 " + el(a.strongest[0]) + " " + (a.counts[a.strongest[0]] || 0) + "자로 두텁고, " + el(a.lacking[0]) + "이 " + (a.counts[a.lacking[0]] || 0) + "자로 얇다. ";
-    t += "그러니 그대는 " + el(a.strongest[0]) + "을 밖으로 풀고, " + obj(a.lacking[0]) + " 안으로 채워야 하는 사주다. ";
+    var strong = a.strongest[0], lack = a.lacking[0];
+    var t = "그대는 " + PLAIN[strong] + " 기운이 강하고 " + PLAIN[lack] + " 기운이 거의 없는 사람이다. ";
+    t += "그래서 " + PLAIN[strong] + " 기운은 밖으로 풀고, " + PLAIN[lack] + " 기운은 안으로 채워야 편해진다. ";
+    t += "채우는 방법은 색(" + COLOR[lack] + "), 방향(" + DIR[lack] + "), 숫자(" + NUMS[lack][0] + ")다. ";
     if (ny) {
-      t += "2027 정미년의 용신은 " + el(ny.yong) + ", 희신은 " + el(ny.hee) + ", 기신은 " + el(ny.gi) + "이다. ";
-      t += "재물 " + ny.domains[0].score + "점, 일 " + ny.domains[1].score + "점, 건강 " + ny.domains[2].score + "점, 인연 " + ny.domains[3].score + "점 — 한 해의 그릇이 이만하다. ";
-      t += goodBad(ny);
+      t += yearWord() + "은 재물 " + ny.domains[0].score + "점, 일 " + ny.domains[1].score + "점, 건강 " + ny.domains[2].score + "점, 인연 " + ny.domains[3].score + "점이다. ";
+      var good = mtext(ny.good), bad = mtext(ny.caution);
+      if (good) t += "기운이 트이는 때는 " + good + ". ";
+      if (bad) t += bad + "은 조심하는 게 좋다. ";
     }
-    if (f) {
-      t += todayLine(f);
-      t += "행운의 수는 " + f.lucky.join("·") + ", 때는 " + f.luckyTime + ", 방위는 " + f.luckyDir + "다.";
-    }
-    return { t: t, q: COLOR[a.lacking[0]] + " 하나, " + DIR[a.lacking[0]] + " 자리 하나, 수 " + NUMS[a.lacking[0]][0] + " 하나. 이 셋이 그대의 부적이다." };
+    if (f) t += "오늘 재물운은 " + f.wealth + "점, 행운의 수는 " + f.lucky.join(", ") + "이다.";
+    return {
+      t: t,
+      q: COLOR[lack] + " 하나, " + DIR[lack] + " 자리 하나, 숫자 " + NUMS[lack][0] + " 하나. 이 셋이 그대 부적이다."
+    };
   }
 
   /* 13. 그 밖의 물음 */
   function bGeneral(c, m) {
     var a = c.a, ny = c.ny, f = c.f;
-    var t = echo(m);
-    t += "그대 물음은 어느 한 자리에 매이지 않는구나. 그런 물음은 사주보다 때가 먼저 답한다. ";
+    var t = (f && f.wealth >= 70 ? "오늘은 미뤄 둔 일 하나를 끝내면 풀린다. 새로 벌이는 다음이다. " : "오늘은 새로 벌이지 말고 새는 것을 막아라. ");
     if (f) {
-      t += todayLine(f);
-      t += "오늘 손에 붙는 수는 " + f.lucky.join("·") + ", 때는 " + f.luckyTime + ", 방위는 " + f.luckyDir + "다. ";
-      t += f.wealth >= 70 ? "기운은 나쁘지 않다. 미뤄 둔 일 하나를 오늘 끝내라. " : "기운이 눌린다. 새로 벌이지 말고 새는 것을 막아라. ";
+      t += "오늘 재물운은 " + f.wealth + "점, 손에 붙는 수는 " + f.lucky.join(", ") + ", 좋은 때는 " + f.luckyTime + ", 방향은 " + side(f.luckyDir) + "이다. ";
     }
     if (a && ny) {
-      t += "그대 사주에서 얇은 " + el(a.lacking[0]) + "을 오늘 채워 주는지 보아라 — 채워 준다면 그 일은 오늘 시작해도 된다. ";
-      t += "용신 " + el(ny.yong) + "의 방위 " + DIR[ny.yong] + ", 수 " + NUMS[ny.yong].slice(0, 3).join("·") + "를 곁에 두어라. ";
+      t += "그대에게 얇은 " + PLAIN[a.lacking[0]] + " 기운을 오늘 채워 주는지 보아라. 채워 준다면 그 일은 오늘 시작해도 된다. ";
+      t += "그 기운을 채우는 색은 " + COLOR[a.lacking[0]] + ", 방향은 " + DIR[a.lacking[0]] + "이다. ";
     } else {
       t += NUDGE + " ";
     }
-    t += "다만 하나는 지금 말해 줄 수 있다 — 그대가 이미 답을 알고 물었다면, 방울은 그 답을 한 번 더 울려 줄 뿐이다.";
+    t += "그대가 이미 답을 알고 물었다면, 방울은 그 답을 한 번 더 울려 줄 뿐이다.";
     return { t: t, q: "오늘 안에 끝낼 한 가지를 정하라. 끝낸 것이 그대 답이다." };
   }
 
@@ -1095,13 +1041,12 @@
   function factsHtml(c) {
     var out = [];
     if (c.a) {
-      out.push("일간 <b>" + c.a.dayStemName + "</b>");
-      out.push("부족 <b>" + el(c.a.lacking[0]) + "</b>");
-      out.push("강한 <b>" + el(c.a.strongest[0]) + "</b>");
+      out.push("채울 기운 <b>" + COLOR[c.a.lacking[0]] + "</b>");
+      out.push("넘치는 기운 <b>" + PLAIN[c.a.strongest[0]] + "</b>");
     }
-    if (c.ny) out.push("2027 용신 <b>" + el(c.ny.yong) + "</b>");
-    if (c.f) out.push("오늘 <b>" + c.f.gz.hanja + "일</b>");
-    if (c.f) out.push("재물운 <b>" + c.f.wealth + "</b>");
+    if (c.ny) out.push(yearWord() + " 행운 <b>" + PLAIN[c.ny.yong] + "</b>");
+    if (c.f) out.push("오늘 재물운 <b>" + c.f.wealth + "점</b>");
+    if (c.f) out.push("행운의 수 <b>" + c.f.lucky.join("·") + "</b>");
     if (!out.length) return "";
     return out.map(function (h) { return '<span class="md-fact">' + h + "</span>"; }).join("");
   }
@@ -1160,9 +1105,8 @@
     if (facts) facts.innerHTML = factsHtml(c);
 
     var built = answer(m, c);
-    var open = pick(OPEN[state.cast] || OPEN.male, m.seed + state.seed * 5);
-    var close = pick(CLOSE[state.cast] || CLOSE.male, m.seed * 3 + state.seed);
-    var full = clean(open + " " + built.t + " " + close);
+    /* 인사·도입·마무리는 입장 때 한 번뿐 — 답변은 바로 핵심부터 이어집니다 */
+    var full = clean(built.t);
 
     typeOut(full, built.q, function () {
       appendMsg({ r: "m", t: full, q: built.q, n: castInfo().name });
@@ -1237,7 +1181,8 @@
       paintSound(snd);
     }
 
-    /* 앱 안에서 사운드가 잠겨 있으면 첫 터치에 풀어 둡니다 */
+    /* 방울 음원은 미리 받아 두고, 앱 안에서 사운드가 잠겨 있으면 첫 터치에 풀어 둡니다 */
+    Bell.load();
     root.addEventListener("touchstart", function () { Bell.unlock(); }, { passive: true });
   }
 
