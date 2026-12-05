@@ -3,7 +3,7 @@
    (앱을 자주 고치므로 캐시 우선 대신 네트워크를 먼저 확인하고, 끊겼을 때만 캐시를 씁니다)
    GitHub Pages 하위 경로(/k-lotto-fortune/)에서도 동작하도록 상대 경로 사용 */
 
-var CACHE = 'bokchae-lotto-v37';
+var CACHE = 'bokchae-lotto-v38';
 var SHELL = [
   './',
   './index.html',
@@ -21,7 +21,7 @@ var SHELL = [
   './webtoon.js?v=36',
   './wish.js?v=36',
   './app.js?v=36',
-  './mudang.js?v=37',
+  './mudang.js?v=38',
   './assets/teller-male.webp',
   './assets/teller-female.webp',
   './assets/mudang-male.webp',

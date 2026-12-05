@@ -131,6 +131,7 @@
   /* 오행 글자 뒤 조사 — 목·금은 받침이 있어 '이/을', 나머지는 '가/를' */
   function subj(e) { return el(e) + (e === "목" || e === "금" ? "이" : "가"); }
   function obj(e) { return el(e) + (e === "목" || e === "금" ? "을" : "를"); }
+  function top(e) { return el(e) + (e === "목" || e === "금" ? "은" : "는"); }
   function mon(arr) {
     var ms = (arr || []).map(function (x) { return (x && x.m) ? x.m : x; }).filter(Boolean);
     return ms.map(function (m) { return m + "월"; }).join("·");
@@ -347,8 +348,8 @@
     var t = "그대 사주에서 모자란 것은 " + el(lack) + " — " + (lackN === 0 ? "한 자도 없다" : lackN + "자뿐이다") + ". 넘치는 것은 " + el(strong) + " " + a.counts[strong] + "자다. ";
     t += "모자란 기운은 색으로 채운다. " + COLOR[lack] + " — 지갑, 옷깃, 손목에 하나. 방위는 " + DIR[lack] + ", 때는 " + TIME[lack] + ". ";
     t += "그 기운의 수는 " + NUMS[lack].join("·") + " — 이 다섯 수가 그대 손에 붙는 수다. ";
-    t += "넘치는 " + el(strong) + "는 밖으로 풀어야 한다. 말로, 글로, 움직임으로.";
-    return { t: t, q: COLOR[lack] + "을 하나, " + DIR[lack] + " 자리를 하나, " + NUMS[lack][0] + "이라는 수를 하나. 이 셋이 그대의 부적이다." };
+    t += "넘치는 " + top(strong) + " 밖으로 풀어야 한다. 말로, 글로, 움직임으로.";
+    return { t: t, q: COLOR[lack] + " 하나, " + DIR[lack] + " 자리 하나, 수 " + NUMS[lack][0] + " 하나. 이 셋이 그대의 부적이다." };
   }
 
   /* 10. 오늘의 점사 */
