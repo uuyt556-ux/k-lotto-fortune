@@ -1,0 +1,306 @@
+/*! mudang.css — 복채로또 '신비로운 1:1 무당 점사 상담소'
+ *  · 밤하늘·촛불·마법진을 CSS/SVG 레이어로 그리고, 배경이 지워진 무당 캐릭터를 그 위에 띄웁니다.
+ *  · 캐릭터: 숨 쉬듯 떠오르는 floating / 질문을 고르면 방울이 울리며 물결이 퍼집니다.
+ */
+
+.md-card { overflow: hidden; }
+.md-card .card-head { margin-bottom: 11px; }
+.md-card .card-head h2 { font-size: 15.5px; }
+
+.md-seg { display: flex; gap: 3px; margin: 0 0 11px; }
+.md-seg button { flex: 1; padding: 7px 6px; font-size: 12px; letter-spacing: -.1px; }
+
+/* ───── 무대 ───── */
+.md-stage {
+  position: relative; isolation: isolate; overflow: hidden;
+  width: 100%; height: 500px;
+  border-radius: 15px;
+  border: 1px solid rgba(30, 27, 24, .88);
+  background:
+    radial-gradient(120% 78% at 50% 4%, #2a2159 0%, #1b1442 30%, #0f0c2a 62%, #080615 100%);
+  box-shadow: 0 14px 30px rgba(22, 15, 46, .34), inset 0 0 0 1px rgba(231, 200, 122, .14);
+  -webkit-tap-highlight-color: transparent;
+}
+.md-stage::after { /* 안쪽 이중 테두리 */
+  content: ""; position: absolute; inset: 5px; border-radius: 11px;
+  border: 1px solid rgba(231, 200, 122, .16); pointer-events: none; z-index: 9;
+}
+
+.md-sky { position: absolute; inset: 0; z-index: 1; }
+
+/* 별 · 달 · 별자리 */
+.md-star {
+  position: absolute; border-radius: 50%; background: #FFFDF2;
+  box-shadow: 0 0 6px rgba(255, 253, 242, .8);
+  animation: mdTwinkle var(--d, 3.4s) ease-in-out infinite;
+  animation-delay: var(--dl, 0s);
+}
+@keyframes mdTwinkle {
+  0%, 100% { opacity: .18; transform: scale(.8); }
+  50% { opacity: .95; transform: scale(1.1); }
+}
+.md-moon {
+  position: absolute; right: 30px; top: 24px; width: 46px; height: 46px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #FFFBEC 0%, #F6E7B4 46%, #D8BE79 100%);
+  box-shadow: 0 0 34px 10px rgba(244, 226, 166, .30), 0 0 80px 34px rgba(244, 226, 166, .10);
+  animation: mdMoon 11s ease-in-out infinite;
+}
+@keyframes mdMoon {
+  0%, 100% { box-shadow: 0 0 34px 10px rgba(244, 226, 166, .28), 0 0 80px 34px rgba(244, 226, 166, .09); }
+  50% { box-shadow: 0 0 42px 14px rgba(244, 226, 166, .38), 0 0 96px 40px rgba(244, 226, 166, .13); }
+}
+.md-constel {
+  position: absolute; left: 12px; top: 30px; width: 132px; height: 116px;
+  opacity: .55; animation: mdConstel 7s ease-in-out infinite;
+}
+@keyframes mdConstel { 0%, 100% { opacity: .38; } 50% { opacity: .72; } }
+
+/* 마법진(오행) — 두 겹이 서로 반대로 돕니다 */
+.md-circle {
+  position: absolute; left: 50%; top: 44px; width: 306px; height: 306px;
+  margin-left: -153px; z-index: 2; pointer-events: none;
+  opacity: .5; animation: mdSpin 54s linear infinite;
+  filter: drop-shadow(0 0 9px rgba(126, 196, 255, .34));
+  transition: opacity .5s ease;
+}
+.md-circle.rev {
+  width: 244px; height: 244px; margin-left: -122px; top: 75px;
+  opacity: .34; animation: mdSpinR 68s linear infinite;
+  filter: drop-shadow(0 0 8px rgba(255, 214, 140, .3));
+}
+.md-stage.casting .md-circle { opacity: .9; animation-duration: 9s; }
+.md-stage.casting .md-circle.rev { opacity: .62; animation-duration: 13s; }
+@keyframes mdSpin { to { transform: rotate(360deg); } }
+@keyframes mdSpinR { to { transform: rotate(-360deg); } }
+
+/* 마법진의 오행 글자 — 돌지 않고 제자리를 지킵니다 */
+.md-glyphs {
+  position: absolute; left: 50%; top: 44px; width: 306px; height: 306px;
+  margin-left: -153px; z-index: 2; pointer-events: none;
+}
+.md-glyphs span {
+  position: absolute; left: 50%; top: 50%;
+  font-family: var(--serif); font-size: 14px; line-height: 1;
+  color: rgba(190, 222, 255, .66);
+  text-shadow: 0 0 10px rgba(140, 200, 255, .6), 0 0 24px rgba(120, 170, 255, .34);
+}
+
+/* 촛불 */
+.md-candle { position: absolute; bottom: 268px; width: 16px; z-index: 3; pointer-events: none; }
+.md-candle.l { left: 18px; }
+.md-candle.r { right: 18px; }
+.md-candle i { /* 촛농 */
+  display: block; width: 14px; height: 44px; margin: 0 auto; border-radius: 4px 4px 3px 3px;
+  background: linear-gradient(180deg, #FFF9E6 0%, #F2E3BE 40%, #D5C094 100%);
+  box-shadow: inset -3px 0 5px rgba(120, 96, 50, .28), inset 3px 0 4px rgba(255, 255, 255, .5), 0 3px 10px rgba(0, 0, 0, .4);
+}
+.md-candle b { /* 불꽃 */
+  position: absolute; left: 50%; top: -17px; width: 10px; height: 17px; margin-left: -5px;
+  background: radial-gradient(circle at 50% 72%, #FFFDF2 0%, #FFE9A8 34%, #FFB347 66%, rgba(255, 120, 40, 0) 100%);
+  border-radius: 50% 50% 46% 46% / 62% 62% 40% 40%;
+  filter: blur(.4px);
+  animation: mdFlame 1.7s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.md-candle.r b { animation-duration: 2.15s; animation-delay: .35s; }
+.md-candle::after { /* 촛불 번짐 */
+  content: ""; position: absolute; left: 50%; top: -46px; width: 120px; height: 120px; margin-left: -60px;
+  background: radial-gradient(circle, rgba(255, 196, 106, .34), rgba(255, 160, 60, .10) 42%, rgba(255, 140, 40, 0) 70%);
+  border-radius: 50%; pointer-events: none; animation: mdGlowPulse 2.6s ease-in-out infinite;
+}
+@keyframes mdFlame {
+  0%, 100% { transform: scale(1) rotate(-1.5deg); opacity: .95; }
+  35% { transform: scale(.94, 1.08) rotate(1.5deg); opacity: 1; }
+  70% { transform: scale(1.04, .95) rotate(-.8deg); opacity: .9; }
+}
+@keyframes mdGlowPulse { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+
+/* 캐릭터 */
+.md-figure {
+  position: absolute; left: 50%; bottom: 0; z-index: 4;
+  height: 466px; margin-left: -200px; width: 400px;
+  pointer-events: none;
+  animation: mdBreath 6.8s ease-in-out infinite;
+}
+@keyframes mdBreath {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-7px) scale(1.006); }
+}
+.md-img {
+  position: absolute; left: 50%; bottom: 0; height: 100%; width: auto;
+  transform: translateX(-50%);
+  opacity: 0; transition: opacity .5s ease, transform .55s ease;
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .55));
+  -webkit-user-select: none; user-select: none;
+}
+.md-img.on { opacity: 1; transform: translateX(-50%) scale(1); }
+.md-img:not(.on) { transform: translateX(-50%) scale(.965); }
+.md-stage::before { /* 캐릭터 뒤 신기(빛무리) */
+  content: ""; position: absolute; left: 50%; top: 22%; width: 300px; height: 300px; margin-left: -150px;
+  background: radial-gradient(circle, rgba(160, 206, 255, .16), rgba(120, 160, 255, .07) 45%, rgba(120, 160, 255, 0) 72%);
+  border-radius: 50%; pointer-events: none; z-index: 1;
+  animation: mdAura 7.4s ease-in-out infinite;
+}
+@keyframes mdAura { 0%, 100% { opacity: .7; transform: scale(.98); } 50% { opacity: 1; transform: scale(1.04); } }
+
+.md-stage.ringing .md-figure { animation: mdRing .68s ease-in-out 1; }
+@keyframes mdRing {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  18% { transform: translateX(-3px) rotate(-1.1deg); }
+  38% { transform: translateX(3px) rotate(1deg); }
+  58% { transform: translateX(-2px) rotate(-.7deg); }
+  78% { transform: translateX(1.5px) rotate(.4deg); }
+}
+
+/* 방울 물결 */
+.md-ripple {
+  position: absolute; left: 50%; bottom: 300px; width: 60px; height: 60px; margin-left: -30px;
+  border: 1px solid rgba(231, 200, 122, .8); border-radius: 50%;
+  pointer-events: none; z-index: 5;
+  animation: mdRipple 1.15s ease-out forwards;
+}
+.md-ripple.two { animation-delay: .18s; border-color: rgba(150, 210, 255, .7); }
+@keyframes mdRipple {
+  0% { transform: scale(.3); opacity: .9; }
+  100% { transform: scale(6.2); opacity: 0; }
+}
+
+/* 신기 입자 */
+.md-particles { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+.md-particle {
+  position: absolute; bottom: -10px; width: 4px; height: 4px; border-radius: 50%;
+  background: radial-gradient(circle, #FFFBE8 0%, #EBD59A 45%, rgba(231, 200, 122, 0) 75%);
+  box-shadow: 0 0 8px rgba(255, 230, 170, .85);
+  animation: mdRise var(--dur, 9s) linear infinite;
+  animation-delay: var(--dl, 0s); opacity: 0;
+}
+.md-particle.cool {
+  background: radial-gradient(circle, #EAF6FF 0%, #9AD2FF 45%, rgba(120, 190, 255, 0) 75%);
+  box-shadow: 0 0 9px rgba(160, 210, 255, .8);
+}
+@keyframes mdRise {
+  0% { transform: translateY(0) translateX(0) scale(.7); opacity: 0; }
+  12% { opacity: .9; }
+  55% { transform: translateY(-46%) translateX(9px) scale(1); opacity: .8; }
+  100% { transform: translateY(-104%) translateX(-7px) scale(.6); opacity: 0; }
+}
+
+/* 안개 */
+.md-fog {
+  position: absolute; left: -20%; right: -20%; bottom: 0; height: 210px; z-index: 6;
+  background:
+    radial-gradient(60% 100% at 20% 100%, rgba(120, 150, 220, .18), rgba(120, 150, 220, 0) 70%),
+    radial-gradient(50% 100% at 80% 100%, rgba(150, 120, 220, .16), rgba(150, 120, 220, 0) 70%);
+  pointer-events: none; animation: mdFog 16s ease-in-out infinite;
+}
+@keyframes mdFog { 0%, 100% { transform: translateX(-10px); opacity: .85; } 50% { transform: translateX(10px); opacity: 1; } }
+
+/* 말풍선 */
+.md-bubble {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 7;
+  height: 240px; display: flex; flex-direction: column;
+  padding: 11px 13px 12px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(16, 13, 36, .90) 0%, rgba(9, 8, 22, .95) 100%);
+  border: 1px solid rgba(231, 200, 122, .32);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .045);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  color: #F5EDDA;
+}
+.md-name {
+  display: flex; align-items: center; gap: 6px; flex: 0 0 auto;
+  font-family: var(--serif); font-size: 11px; letter-spacing: .7px; color: #E7C87A;
+  margin-bottom: 6px;
+}
+.md-name .dot {
+  width: 5px; height: 5px; border-radius: 50%; background: #E7C87A;
+  box-shadow: 0 0 8px #E7C87A; animation: mdPulse 1.9s ease-in-out infinite;
+}
+.md-name .tag {
+  margin-left: auto; font-family: var(--sans); font-size: 9px; letter-spacing: .4px;
+  color: rgba(231, 200, 122, .62); border: 1px solid rgba(231, 200, 122, .26);
+  border-radius: 999px; padding: 1px 6px;
+}
+@keyframes mdPulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+.md-text {
+  margin: 0; font-size: 12.6px; line-height: 1.72; letter-spacing: .05px;
+  color: #F6EEDC; word-break: keep-all;
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.md-text::-webkit-scrollbar { width: 0; height: 0; }
+.md-text b { color: #FFD98A; font-weight: 600; }
+.md-caret { display: inline-block; margin-left: 1px; color: #E7C87A; animation: mdBlink .85s steps(1) infinite; }
+@keyframes mdBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+.md-quote {
+  flex: 0 0 auto;
+  margin: 9px 0 0; padding: 8px 10px; border-radius: 9px;
+  border-left: 2px solid rgba(231, 200, 122, .75);
+  background: linear-gradient(90deg, rgba(231, 200, 122, .12), rgba(231, 200, 122, 0));
+  font-family: var(--serif); font-size: 12.2px; line-height: 1.6; color: #FFE3A8;
+  animation: mdQuoteIn .6s ease both;
+}
+@keyframes mdQuoteIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* 근거 칩 */
+.md-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0; }
+.md-facts:empty { display: none; }
+.md-fact {
+  font-size: 10.5px; color: var(--meok-3); padding: 4px 8px; border-radius: 999px;
+  border: 1px solid var(--line-gold); background: rgba(255, 253, 246, .92);
+}
+.md-fact b { color: var(--gold-d); font-weight: 600; }
+
+/* 질문 열 가지 */
+.md-qhead { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 8px; }
+.md-qhead b { font-family: var(--serif); font-size: 13px; letter-spacing: .2px; color: var(--meok); }
+.md-qhead span { font-size: 10.5px; color: var(--meok-3); }
+.md-qhead .line { flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-gold), transparent); }
+
+.md-qs { display: grid; gap: 6px; }
+.md-q {
+  display: flex; align-items: center; gap: 9px; width: 100%;
+  padding: 9px 11px; border-radius: 11px; cursor: pointer; text-align: left;
+  border: 1px solid var(--line-gold);
+  background: linear-gradient(180deg, #FFFEF9 0%, #FBF6EB 100%);
+  color: var(--meok-2); font-size: 12.3px; line-height: 1.45;
+  transition: background .22s ease, color .22s ease, border-color .22s ease, transform .12s ease;
+}
+.md-q .ic { font-size: 14px; line-height: 1; flex: 0 0 auto; }
+.md-q .tx { flex: 1; min-width: 0; word-break: keep-all; }
+.md-q .n {
+  flex: 0 0 auto; font-family: var(--serif); font-size: 10px; color: var(--gold-d);
+  letter-spacing: .4px; opacity: .8;
+}
+.md-q:active { transform: translateY(1px); }
+.md-q.on {
+  background: linear-gradient(160deg, #2C2456 0%, #171132 100%);
+  color: #F7EDD6; border-color: rgba(231, 200, 122, .55);
+  box-shadow: 0 7px 16px rgba(33, 24, 66, .28);
+}
+.md-q.on .n { color: #E7C87A; opacity: 1; }
+.md-q.on .ic { filter: drop-shadow(0 0 6px rgba(255, 220, 150, .65)); }
+
+.md-note {
+  margin: 11px 0 0; font-size: 10.5px; line-height: 1.6; color: var(--meok-3); text-align: center;
+}
+.md-note b { color: var(--gold-d); font-weight: 600; }
+
+/* 좁은 화면 */
+@media (max-width: 360px) {
+  .md-stage { height: 468px; }
+  .md-figure { height: 438px; margin-left: -188px; width: 376px; }
+  .md-bubble { height: 232px; }
+  .md-candle { bottom: 256px; }
+  .md-text { font-size: 12.2px; }
+}
+
+/* 움직임 최소화 설정 */
+@media (prefers-reduced-motion: reduce) {
+  .md-figure, .md-circle, .md-candle b, .md-candle::after, .md-moon, .md-constel,
+  .md-star, .md-particle, .md-fog, .md-stage::before, .md-name .dot, .md-caret {
+    animation: none !important;
+  }
+  .md-particle { opacity: .5; }
+}

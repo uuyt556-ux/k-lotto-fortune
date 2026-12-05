@@ -56,8 +56,9 @@ html[data-channel="play"] #wishBuy { display: none !important; }
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="style.css?v=34" />
-<link rel="stylesheet" href="webtoon.css?v=34" />
+<link rel="stylesheet" href="style.css?v=35" />
+<link rel="stylesheet" href="webtoon.css?v=35" />
+<link rel="stylesheet" href="mudang.css?v=35" />
 <style>
 /* 인트로 스플래시 — 외부 CSS를 기다리지 않고 첫 페인트부터 화면을 덮도록 하는 최소 스타일 */
 html.splashing { background-color: #100E0C; }
@@ -217,6 +218,27 @@ html.splashing, html.splashing body { overflow: hidden; }
         <label class="wt-auto"><input type="checkbox" data-wt-auto id="wtAutoInline" /> 자동 재생</label>
         <div class="wt-extra"><button type="button" class="wt-shuffle" data-wt-shuffle aria-label="다른 점사 듣기">🔄 다른 점사 듣기</button></div>
         <div class="wt-cta" id="wtCtaInline" hidden></div>
+      </section>
+
+      <section id="mudang" class="card md-card" aria-labelledby="md-title">
+        <div class="card-head">
+          <span class="hanja">神</span>
+          <h2 id="md-title">신비로운 1:1 무당 점사</h2>
+          <span class="right">질문 열 가지</span>
+        </div>
+
+        <div class="seg md-seg" role="group" aria-label="무당 캐릭터 선택">
+          <button type="button" data-md-cast="male" class="on" aria-pressed="true">🧙‍♂️ 박수 · 청운</button>
+          <button type="button" data-md-cast="female" aria-pressed="false">🧙‍♀️ 만신 · 월하</button>
+        </div>
+
+        <div class="md-stage" id="mdStage" role="group" aria-label="무당 점사 무대"></div>
+        <p class="sr" id="mdLive" aria-live="polite"></p>
+        <div class="md-facts" id="mdFacts"></div>
+
+        <div class="md-qhead"><b>오늘의 점사 열 가지</b><span>하나를 고르세요</span><span class="line"></span></div>
+        <div class="md-qs" id="mdQs"></div>
+        <p class="md-note">무당 점사는 <b>저장된 사주와 오늘의 기운</b>을 얹은 재미·참고용 풀이입니다 · 당첨을 보장하지 않습니다.</p>
       </section>
 
   </div>
@@ -616,7 +638,7 @@ html.splashing, html.splashing body { overflow: hidden; }
         <span class="foot-brand-line"></span>
       </div>
       <p class="foot-sub">기획 · 개발 · 운영</p>
-      복채로또 · 사주·2027 재물운 번호 v1.9<br />
+      복채로또 · 사주·2027 재물운 번호 v2.0<br />
       <a href="./privacy.html" id="privacyLink">개인정보처리방침</a> · <a href="#today">맨 위로</a><br />
       © 2026 복채로또 · 원철프로그램연구소
     </footer>
@@ -783,14 +805,15 @@ html.splashing, html.splashing body { overflow: hidden; }
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="lunar.js?v=34"></script>
-<script src="saju.js?v=34"></script>
-<script src="reading.js?v=34"></script>
-<script src="match.js?v=34"></script>
-<script src="account.js?v=34"></script>
-<script src="premium.js?v=34"></script>
-<script src="webtoon.js?v=34"></script>
-<script src="wish.js?v=34"></script>
-<script src="app.js?v=34"></script>
+<script src="lunar.js?v=35"></script>
+<script src="saju.js?v=35"></script>
+<script src="reading.js?v=35"></script>
+<script src="match.js?v=35"></script>
+<script src="account.js?v=35"></script>
+<script src="premium.js?v=35"></script>
+<script src="webtoon.js?v=35"></script>
+<script src="wish.js?v=35"></script>
+<script src="app.js?v=35"></script>
+<script src="mudang.js?v=35"></script>
 </body>
 </html>
