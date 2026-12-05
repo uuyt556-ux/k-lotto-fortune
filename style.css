@@ -1194,6 +1194,21 @@ body.vip-theme .topbar .acct { border-color: rgba(201, 151, 44, .6); background:
 .ny-mini-h { margin: 10px 0 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; }
 .ny-mini-h.earn { color: var(--cheongja); }
 .ny-mini-h.leak { color: var(--juhong); }
+.ny-mini-h.warn { color: var(--juhong); }
+.ny-seasons { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px; }
+.ny-season { padding: 8px 9px 9px; border-radius: 11px; border: 1px solid var(--line); background: rgba(250, 246, 236, .5); }
+.ny-season.up { border-color: rgba(201, 151, 44, .42); background: rgba(201, 151, 44, .07); }
+.ny-season.low { border-color: rgba(43, 110, 108, .22); background: rgba(43, 110, 108, .05); }
+.ny-season-top { display: flex; align-items: baseline; gap: 4px; }
+.ny-season-top b { font-family: var(--serif); font-size: 12.5px; color: var(--meok); }
+.ny-season-top span { font-size: 9px; color: var(--gold-d); letter-spacing: -.2px; }
+.ny-season.low .ny-season-top span { color: var(--cheongja); }
+.ny-season-top i {
+  margin-left: auto; font-style: normal; font-size: 11px; font-weight: 700; color: var(--meok-3);
+}
+.ny-season.up .ny-season-top i { color: var(--gold-d); }
+.ny-season p { margin: 5px 0 0; font-size: 10.8px; line-height: 1.62; color: var(--meok-2); }
+.ny-list.check li::before { content: "!"; font-size: 8px; top: 3px; color: var(--juhong); }
 .ny-list { margin: 0; padding: 0; list-style: none; }
 .ny-list li {
   position: relative; padding-left: 12px; margin-bottom: 5px;

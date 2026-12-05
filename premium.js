@@ -582,21 +582,13 @@
       }).join("") + "</div>";
   }
 
-  /* ── 2027 심층 총운 5개 섹션 ── */
+  /* ── 2027 심층 총운 6개 섹션 ── */
   function deepHead(s, i) {
     return '<div class="ny-deep-h"><span class="ny-deep-no">' + (i + 1) + "</span>" +
       "<b>" + s.icon + " " + s.title + "</b><small>" + s.sub + "</small></div>";
   }
 
   function deepBody(s) {
-    if (s.key === "flow") {
-      return '<div class="ny-halves">' + s.halves.map(function (h) {
-          return '<div class="ny-half ' + h.tone + '">' +
-            '<div class="ny-half-top"><b>' + h.label + "</b><span>" + h.tag + "</span><i>" + h.avg + "</i></div>" +
-            "<p>" + h.text + "</p></div>";
-        }).join("") + "</div>" +
-        '<p class="ny-p ny-pivot"><b>변곡점</b> ' + s.pivot + "</p>";
-    }
     var o = "";
     if (s.paras) o += s.paras.map(function (t) { return '<p class="ny-p">' + t + "</p>"; }).join("");
     if (s.facts) {
@@ -604,6 +596,21 @@
         return '<span class="ny-fact">' + f + "</span>";
       }).join("") + "</div>";
     }
+    if (s.halves) {
+      o += '<div class="ny-halves">' + s.halves.map(function (h) {
+        return '<div class="ny-half ' + h.tone + '">' +
+          '<div class="ny-half-top"><b>' + h.label + "</b><span>" + h.tag + "</span><i>" + h.avg + "</i></div>" +
+          "<p>" + h.text + "</p></div>";
+      }).join("") + "</div>";
+    }
+    if (s.seasons) {
+      o += '<div class="ny-seasons">' + s.seasons.map(function (q) {
+        return '<div class="ny-season ' + q.tone + '">' +
+          '<div class="ny-season-top"><b>' + q.key + "</b><span>" + q.label + " · " + q.el + "</span><i>" + q.avg + "</i></div>" +
+          "<p>" + q.text + "</p></div>";
+      }).join("") + "</div>";
+    }
+    if (s.pivot) o += '<p class="ny-p ny-pivot"><b>변곡점</b> ' + s.pivot + "</p>";
     if (s.lead) o += '<p class="ny-p">' + s.lead + "</p>";
     if (s.earn) {
       o += '<div class="ny-mini-h earn">돈이 붙는 길</div><ul class="ny-list earn">' +
@@ -616,6 +623,10 @@
     if (s.windows) {
       o += '<div class="ny-win"><span>계약·큰 결정 <b>' + s.windows.good + "</b></span>" +
         '<span>피할 달 <b class="warn">' + s.windows.bad + "</b></span></div>";
+    }
+    if (s.checks) {
+      o += '<div class="ny-mini-h warn">' + (s.checkTitle || "이런 신호가 오면 멈추세요") + '</div><ul class="ny-list check">' +
+        s.checks.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul>";
     }
     if (s.rx) {
       o += '<div class="ny-rx-row">' + s.rx.map(function (r) {
@@ -707,7 +718,7 @@
         '<p class="tiny">월별 점수는 세운·월지·일지의 합충과 용신·기신 관계를 합산한 참고치입니다.</p>';
     } else {
       box.innerHTML = annualHero(A) + annualDeep(A, full) + annualGrid(A) +
-        (full ? "" : miniCta("2~5번(상하반기 흐름·돈 새는 구멍·귀인·개운 처방)은 복채 패스에서 한 번에 열립니다."));
+        (full ? "" : miniCta("2~6번(재물·귀인·건강·계절 로드맵·개운 처방)은 복채 패스에서 한 번에 열립니다."));
     }
 
     bindCommon(box);
