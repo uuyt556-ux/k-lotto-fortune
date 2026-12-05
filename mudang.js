@@ -443,7 +443,7 @@
       "</div>" +
       '<div class="md-particles" id="mdParticles" aria-hidden="true">' + parts + "</div>" +
       '<div class="md-fog" aria-hidden="true"></div>' +
-      '<div class="md-bubble" id="mdBubble" role="button" tabindex="0" aria-label="점사 다시 듣기">' +
+      '<div class="md-bubble" id="mdBubble" role="button" tabindex="0" aria-label="점사 문장 바로 보기">' +
       '<div class="md-name"><span class="dot" aria-hidden="true"></span><span id="mdName">' + castInfo().role + '</span><span class="tag" id="mdTag">' + castInfo().tag + "</span></div>" +
       '<p class="md-text" id="mdText"></p>' +
       "</div>";
@@ -480,6 +480,9 @@
     if (state.timer) { clearInterval(state.timer); state.timer = null; }
     state.typing = true;
     box.textContent = "";
+    box.scrollTop = 0;
+    var oldQ = document.querySelector("#mdBubble .md-quote");
+    if (oldQ) oldQ.remove();
     var live = $("#mdLive");
     if (live) live.textContent = "";
 
@@ -636,8 +639,13 @@
     buildQuestions();
     bind();
 
-    var saved = load(LS_CAST, "male");
-    castTo(saved === "female" ? "female" : "male", { speak: false });
+    /* 저장된 선택이 없으면 웹툰 점집과 같은 규칙 — 이용자 성별의 반대 캐릭터가 먼저 나옵니다 */
+    var saved = load(LS_CAST, null);
+    var def = (load(LS_GENDER, "male") === "female") ? "male" : "female";
+    castTo(saved === "female" ? "female" : (saved === "male" ? "male" : def), { speak: false });
+
+    var facts0 = $("#mdFacts");
+    if (facts0) facts0.innerHTML = factsHtml(ctx());
 
     var boot = castInfo().boot;
     typeOut(boot, "");
