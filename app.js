@@ -83,6 +83,23 @@
     if (opts.bonus) html += '<span class="ball plus">+</span><span class="ball ' + ballClass(opts.bonus) + (opts.small ? " small" : "") + '">' + opts.bonus + "</span>";
     return html;
   }
+  /* ───── 당첨 번호 공 (로또 공식 공 색) ─────
+     1~10 노랑 #f4b400 · 11~20 파랑 #4285f4 · 21~30 빨강 #ea4335
+     31~40 회색 #757575 · 41~45 초록 #34a853 — 당첨된 숫자는 흰 글씨 공으로,
+     맞지 않은 숫자는 연한 기본 톤으로 보여 줍니다. */
+  function lottoTone(n) {
+    if (n <= 10) return "t1";
+    if (n <= 20) return "t2";
+    if (n <= 30) return "t3";
+    if (n <= 40) return "t4";
+    return "t5";
+  }
+  function lottoBall(n, hit, opts) {
+    opts = opts || {};
+    return '<span class="lball ' + lottoTone(n) + (hit ? " hit" : " miss") + (opts.bonus ? " bonus" : "") + '"' +
+      (opts.delay ? ' style="animation-delay:' + opts.delay + 'ms"' : "") + ">" + pad(n) + "</span>";
+  }
+
   var toastTimer = null;
   function toast(msg) {
     var t = $("#toast");
@@ -640,7 +657,7 @@
     var d = new Date(item.at);
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
-  /* 저장한 날 이후에 추첨된 회차와만 대조한다 (그 전 회차는 내 번호가 아니다) */
+  /* 저장한 날 이후에 추첨된 회차 — 지난 회차에 당첨된 적이 있는지 함께 보여 주기 위해 씁니다 */
   function drawsAfter(item) {
     var from = savedDate(item);
     return state.data.draws.filter(function (d) { return d.date > from; });
@@ -654,22 +671,58 @@
     return best;
   }
 
+  /* 당첨 확인의 대조 기준 — 오늘 추첨 전이든 후든, 저장 날짜와 상관없이
+     가장 최근에 발표된 회차와 바로 대조합니다. */
+  function latestDraw() {
+    return (state.data && state.data.draws && state.data.draws[0]) || null;
+  }
+  function drawDateText(draw) { return draw.date.replace(/-/g, "."); }
+
+  /* 비교 기준 회차의 당첨번호 6개 + 보너스 공 7개 */
+  function checkSummaryHtml(draw) {
+    return '<div class="cs-top">' +
+        '<span class="cs-round"><b>' + draw.epsd + '회</b> 기준</span>' +
+        '<span class="cs-date">' + drawDateText(draw) + ' 추첨</span>' +
+      '</div>' +
+      '<div class="cs-balls">' + draw.n.map(function (n, i) { return lottoBall(n, true, { delay: i * 30 }); }).join("") +
+        '<span class="lplus">+</span>' + lottoBall(draw.b, true, { bonus: true, delay: 180 }) + '</div>' +
+      '<p class="cs-note">가장 최근에 발표된 회차와 바로 대조합니다. 저장한 날짜와 상관없이 이 회차의 당첨번호로 맞은 개수를 세고, 다음 추첨(' + (draw.epsd + 1) + '회) 결과가 나오면 자동으로 바뀝니다.</p>';
+  }
+
   function renderSaved() {
     $("#savedCount").textContent = state.saved.length + "조합";
+    var ref = latestDraw();
+    var sum = $("#checkSummary");
     if (!state.saved.length) {
-      $("#savedList").innerHTML = '<div class="empty">마음에 드는 조합을 저장해 보세요. 저장한 번호는 최신 회차와 자동으로 대조합니다.</div>';
+      $("#savedList").innerHTML = '<div class="empty">마음에 드는 조합을 저장해 보세요. 저장한 번호는 최근 발표 회차와 바로 대조합니다.</div>';
+      if (sum) { sum.hidden = true; sum.innerHTML = ""; }
       return;
     }
+    if (sum) {
+      if (ref) { sum.innerHTML = checkSummaryHtml(ref); sum.hidden = false; }
+      else { sum.hidden = true; sum.innerHTML = ""; }
+    }
     $("#savedList").innerHTML = state.saved.map(function (s) {
-      var br = bestRank(s);
+      var r = ref ? Saju.winRank(s.nums, ref) : null;
+      var bonusHit = !!(ref && s.nums.indexOf(ref.b) >= 0);
+      var hist = bestRank(s);
       var dt = new Date(s.at);
       var when = pad(dt.getMonth() + 1) + "." + pad(dt.getDate());
-      var checked = drawsAfter(s).length > 0;
-      var badge = br ? '<span class="rank win">' + br.epsd + "회 " + br.label + "</span>"
-        : '<span class="rank">' + (checked ? "낙첨" : "발표 전") + "</span>";
-      return '<div class="saved-item"><span class="when">' + when + "</span>" +
-        '<span class="nums">' + s.nums.map(pad).join(" · ") + "</span>" + badge +
-        '<button class="del" data-del="' + s.id + '" aria-label="삭제">×</button></div>';
+      var badge;
+      if (!r) badge = '<span class="badge">회차 대기</span>';
+      else if (r.rank > 0) badge = '<span class="badge win">' + r.label + " (" + r.hit + "개)</span>";
+      else if (r.hit > 0) badge = '<span class="badge near">' + r.hit + "개 일치</span>";
+      else badge = '<span class="badge">낙첨 (0개)</span>';
+      /* 지난 회차에 당첨된 적이 있으면 함께 남겨 둡니다 */
+      var past = (hist && (!r || hist.epsd !== ref.epsd)) ? '<span class="badge past-win">' + hist.epsd + "회 " + hist.label + "</span>" : "";
+      return '<div class="saved-item">' +
+        '<div class="row1"><span class="when">' + when + '</span>' + badge +
+          (bonusHit ? '<span class="badge bonusb">보너스 ' + pad(ref.b) + '</span>' : "") + past +
+          '<button class="del" data-del="' + s.id + '" aria-label="삭제">×</button></div>' +
+        '<div class="nums">' + s.nums.map(function (n) {
+          return lottoBall(n, !!(ref && ref.n.indexOf(n) >= 0), { bonus: !!(ref && n === ref.b) });
+        }).join("") + '</div>' +
+        '</div>';
     }).join("");
     $$("[data-del]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -827,16 +880,19 @@
     });
 
     $("#checkBtn").addEventListener("click", function () {
-      var latest = state.data.draws[0];
       if (!state.saved.length) { toast("먼저 번호를 저장해 주세요"); return; }
-      if (!latest) return;
-      var pending = state.saved.filter(function (s) { return !drawsAfter(s).length; });
-      var checked = state.saved.filter(function (s) { return drawsAfter(s).length; });
-      var winners = checked.filter(function (s) { return Saju.winRank(s.nums, latest).rank > 0; });
-      if (!checked.length) toast("저장한 번호는 다음 추첨(토요일) 후에 확인할 수 있습니다");
-      else if (winners.length) toast(latest.epsd + "회 기준 " + winners.length + "조합 당첨!");
-      else toast(latest.epsd + "회 기준 당첨 조합이 없습니다" + (pending.length ? " · 발표 전 " + pending.length + "조합" : ""));
+      var latest = latestDraw();
+      if (!latest) { toast("회차 정보를 불러오는 중입니다"); return; }
       renderSaved();
+      var best = 0, winners = 0;
+      state.saved.forEach(function (s) {
+        var r = Saju.winRank(s.nums, latest);
+        if (r.rank > 0) winners += 1;
+        if (r.hit > best) best = r.hit;
+      });
+      toast(latest.epsd + "회 기준 · 최고 " + best + "개 일치" + (winners ? " · " + winners + "조합 당첨!" : " · 당첨 조합 없음"));
+      var sum = $("#checkSummary");
+      if (sum && sum.hidden === false && sum.scrollIntoView) sum.scrollIntoView({ behavior: "smooth", block: "center" });
     });
 
     $("#clearBtn").addEventListener("click", function () {
