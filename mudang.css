@@ -137,7 +137,7 @@
   position: absolute; left: 50%; bottom: 0; height: 100%; width: auto;
   transform: translateX(-50%);
   opacity: 0; transition: opacity .5s ease, transform .55s ease;
-  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .55));
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .55)) drop-shadow(0 0 22px rgba(150, 200, 255, .22));
   -webkit-user-select: none; user-select: none;
 }
 .md-img.on { opacity: 1; transform: translateX(-50%) scale(1); }

@@ -465,7 +465,9 @@
       });
       var imgs = root.querySelectorAll(".md-img");
       Array.prototype.forEach.call(imgs, function (im) {
-        im.classList.toggle("on", im.getAttribute("data-cast") === state.cast);
+        var on = im.getAttribute("data-cast") === state.cast;
+        im.classList.toggle("on", on);
+        im.setAttribute("aria-hidden", on ? "false" : "true");
       });
       var nm = $("#mdName"); if (nm) nm.textContent = castInfo().role;
       var tg = $("#mdTag"); if (tg) tg.textContent = castInfo().tag;
