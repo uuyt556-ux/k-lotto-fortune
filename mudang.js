@@ -343,7 +343,8 @@
       };
     }
     var a = c.a, lack = a.lacking[0], strong = a.strongest[0];
-    var t = "그대 사주에서 모자란 것은 " + el(lack) + " — " + a.counts[lack] + "자뿐이다. 넘치는 것은 " + el(strong) + " " + a.counts[strong] + "자다. ";
+    var lackN = a.counts[lack] || 0;
+    var t = "그대 사주에서 모자란 것은 " + el(lack) + " — " + (lackN === 0 ? "한 자도 없다" : lackN + "자뿐이다") + ". 넘치는 것은 " + el(strong) + " " + a.counts[strong] + "자다. ";
     t += "모자란 기운은 색으로 채운다. " + COLOR[lack] + " — 지갑, 옷깃, 손목에 하나. 방위는 " + DIR[lack] + ", 때는 " + TIME[lack] + ". ";
     t += "그 기운의 수는 " + NUMS[lack].join("·") + " — 이 다섯 수가 그대 손에 붙는 수다. ";
     t += "넘치는 " + el(strong) + "는 밖으로 풀어야 한다. 말로, 글로, 움직임으로.";
@@ -359,7 +360,7 @@
         q: "오늘은 벌이지 말고, 새는 것을 막아라."
       };
     }
-    var t = "오늘은 " + f.gz.hanja + "일이다. 재물운은 " + f.wealth + "점. ";
+    var t = "오늘은 " + f.gz.hanja + "일, 재물운은 " + f.wealth + "점이다. ";
     t += (REL_LINE[f.relation] || REL_LINE.neutral) + " ";
     if (c.a) t += "그대 사주의 얇은 " + obj(c.a.lacking[0]) + " 오늘 기운이 한 번 채워 주는지 보아라 — 채워 준다면 그 일은 오늘 시작해도 된다. ";
     t += "행운의 수는 " + f.lucky.join("·") + ", 때는 " + f.luckyTime + ", 방위는 " + f.luckyDir + ".";
