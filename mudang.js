@@ -372,12 +372,12 @@
   function echo(m) {
     var kw = m.kw ? "'" + m.kw + "'" : "그 물음";
     var lines = state.cast === "female" ? [
-      kw + " — 방울이 먼저 울렸네. 그 말, 오늘 자주 나올 말이야. ",
-      "어머, " + kw + "? 그 물음이 벌써 향에 섞여 있었어. ",
-      kw + " — 촛불이 반짝했네. 그 얘기부터 풀어 볼까. "
+      kw + " — 그 말, 오늘 향에 오래 남을 말이야. ",
+      kw + "? 그 물음, 벌써 향에 섞여 있었어. ",
+      kw + " — 향이 그쪽으로 기울었어. 그 얘기부터 풀어 볼까. "
     ] : [
       kw + " — 그 말에 방울이 두 번 울렸다. ",
-      "허, " + kw + "이라. 그대 마음이 먼저 이 방에 들어왔구나. ",
+      "허, " + kw + " — 그대 마음이 먼저 이 방에 들어왔구나. ",
       kw + " — 촛불이 그쪽으로 한 번 기울었다. 물을 만한 말이지. "
     ];
     return pick(lines, m.seed + state.seed);
@@ -852,7 +852,7 @@
 
   function renderMsg(msg) {
     var wrap = chatEl();
-    if (!wrap) return;
+    if (!wrap) return null;
     var div = document.createElement("div");
     div.className = "md-msg " + (msg.r === "u" ? "u" : (msg.r === "n" ? "n" : "m"));
     var html = "";
@@ -862,14 +862,21 @@
     div.innerHTML = html;
     wrap.appendChild(div);
     scrollChat();
+    return div;
   }
 
   function appendMsg(msg) {
     if (msg.r !== "u") msg.n = msg.n || castInfo().name;
     state.log.push(msg);
     if (state.log.length > 24) state.log = state.log.slice(-24);
-    renderMsg(msg);
+    var node = renderMsg(msg);
+    var wrap = chatEl();
+    if (wrap && node && msg.r === "m" && typeof node.offsetHeight === "number" && node.offsetHeight > 0) {
+      /* 긴 답변은 말풍선 맨 앞이 보이도록 (대화창 위쪽에 맞춰) */
+      wrap.scrollTop = Math.max(0, wrap.scrollHeight - node.offsetHeight - 6);
+    }
     saveChat();
+    return node;
   }
 
   function renderCount() {
@@ -1050,6 +1057,8 @@
       box._finish = null;
       var cb = state.pending;
       state.pending = null;
+      /* 긴 점사는 끝나면 맨 앞부터 읽도록 올려 둔다 */
+      box.scrollTop = 0;
       if (cb) cb();
     }
 
