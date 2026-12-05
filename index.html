@@ -58,7 +58,7 @@ html[data-channel="play"] #wishBuy { display: none !important; }
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css?v=36" />
 <link rel="stylesheet" href="webtoon.css?v=36" />
-<link rel="stylesheet" href="mudang.css?v=39" />
+<link rel="stylesheet" href="mudang.css?v=40" />
 <style>
 /* 인트로 스플래시 — 외부 CSS를 기다리지 않고 첫 페인트부터 화면을 덮도록 하는 최소 스타일 */
 html.splashing { background-color: #100E0C; }
@@ -224,7 +224,7 @@ html.splashing, html.splashing body { overflow: hidden; }
         <div class="card-head">
           <span class="hanja">神</span>
           <h2 id="md-title">신비로운 1:1 무당 점사</h2>
-          <span class="right">질문 열 가지</span>
+          <button type="button" class="md-sound" id="mdSound" aria-pressed="true" title="방울 소리 끄기">🔊 방울소리 <b>ON</b></button>
         </div>
 
         <div class="seg md-seg" role="group" aria-label="무당 캐릭터 선택">
@@ -236,8 +236,27 @@ html.splashing, html.splashing body { overflow: hidden; }
         <p class="sr" id="mdLive" aria-live="polite"></p>
         <div class="md-facts" id="mdFacts"></div>
 
-        <div class="md-qhead"><b>오늘의 점사 열 가지</b><span>하나를 고르세요</span><span class="line"></span></div>
-        <div class="md-qs" id="mdQs"></div>
+        <div class="md-chat" id="mdChat" role="log" aria-live="polite" aria-label="무당과의 1:1 대화"></div>
+
+        <div class="md-tips" id="mdTips">
+          <button type="button" data-md-tip="이번 주 재물운이 궁금해요">💰 재물운</button>
+          <button type="button" data-md-tip="이번 주 로또 운이 있나요">🎱 로또 운</button>
+          <button type="button" data-md-tip="지금 사업을 더 밀어붙여도 될까요">🏪 사업</button>
+          <button type="button" data-md-tip="이직해도 될까요">💼 이직</button>
+          <button type="button" data-md-tip="요즘 건강에서 조심할 게 있나요">🌿 건강</button>
+        </div>
+
+        <form class="md-ask" id="mdAsk" autocomplete="off">
+          <label class="sr" for="mdInput">무당에게 물을 점사</label>
+          <div class="md-askrow">
+            <input type="text" id="mdInput" name="q" maxlength="90" placeholder="궁금한 것을 직접 적어 보세요" enterkeyhint="send" />
+            <button type="submit" class="md-send" id="mdSend">🔔 물어보기</button>
+          </div>
+          <div class="md-askfoot">
+            <span class="md-count" id="mdCount" role="status">남은 점사 질문 <b>10</b> / 10</span>
+            <button type="button" class="md-reset" id="mdReset" hidden>🔄 새 점사 시작</button>
+          </div>
+        </form>
         <p class="md-note">무당 점사는 <b>저장된 사주와 오늘의 기운</b>을 얹은 재미·참고용 풀이입니다 · 당첨을 보장하지 않습니다.</p>
       </section>
 
@@ -638,7 +657,7 @@ html.splashing, html.splashing body { overflow: hidden; }
         <span class="foot-brand-line"></span>
       </div>
       <p class="foot-sub">기획 · 개발 · 운영</p>
-      복채로또 · 사주·2027 재물운 번호 v2.0<br />
+      복채로또 · 사주·2027 재물운 번호 v2.1<br />
       <a href="./privacy.html" id="privacyLink">개인정보처리방침</a> · <a href="#today">맨 위로</a><br />
       © 2026 복채로또 · 원철프로그램연구소
     </footer>
@@ -814,6 +833,6 @@ html.splashing, html.splashing body { overflow: hidden; }
 <script src="webtoon.js?v=36"></script>
 <script src="wish.js?v=36"></script>
 <script src="app.js?v=36"></script>
-<script src="mudang.js?v=39"></script>
+<script src="mudang.js?v=40"></script>
 </body>
 </html>
