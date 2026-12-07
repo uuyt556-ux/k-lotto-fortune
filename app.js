@@ -363,7 +363,15 @@
     var nums = combo.nums.slice();
     var exists = state.saved.some(function (s) { return s.nums.join(",") === nums.join(","); });
     if (exists) { toast("이미 저장한 조합입니다"); return false; }
-    state.saved.unshift({ id: Date.now() + "-" + Math.floor(Math.random() * 999), nums: nums, title: combo.title, at: new Date().toISOString() });
+    var now = new Date();
+    /* 저장 시점의 "다음 추첨 회차"를 함께 기록 — 이후 이 회차의 결과와만 대조합니다 */
+    state.saved.unshift({
+      id: Date.now() + "-" + Math.floor(Math.random() * 999),
+      nums: nums,
+      title: combo.title,
+      at: now.toISOString(),
+      targetRound: targetDrawFor(now).round
+    });
     store(LS.saved, state.saved);
     renderSaved();
     toast("내 번호에 저장했습니다");
@@ -479,19 +487,36 @@
     return d;
   }
 
+  /* 저장·표시가 같은 "목표 회차"를 쓰도록 한 곳에서 계산합니다.
+     기준: 그 주 토요일 20:00 이전이면 그 주 회차, 20:00 이후(추첨이 끝난 뒤)면 다음 주 회차.
+     회차는 lotto.json의 추첨일로 찾고, 아직 결과가 없는 회차는 최근 발표 회차에서 주 단위로 셉니다.
+     (저장 시각을 넣어 부르면 그 시점에 저장했어야 할 회차를 그대로 돌려줍니다 — 기존 저장분 마이그레이션용) */
+  function targetDrawFor(at) {
+    var now = at || new Date();
+    var target = nextDrawDate(now);
+    var key = todayKey(target);
+    var draws = (state.data && state.data.draws) || [];
+    var latest = draws[0] || null;
+    var found = null;
+    for (var i = 0; i < draws.length; i++) {
+      if (draws[i].date === key) { found = draws[i]; break; }
+    }
+    var round = 0;
+    if (found) round = found.epsd;
+    else if (latest) {
+      var base = new Date(latest.date + "T00:00:00");
+      round = latest.epsd + Math.round((target.getTime() - base.getTime()) / 604800000);
+    }
+    if (!(round > 0)) round = 0;
+    return { round: round, date: target, key: key, draw: found, latest: latest };
+  }
+
   function weekInfo() {
     var now = new Date();
-    var target = nextDrawDate(now);
-    var latest = (state.data && state.data.draws && state.data.draws[0]) || null;
-    var round = latest ? latest.epsd : 0;
-    if (latest) {
-      var base = new Date(latest.date + "T00:00:00");
-      var weeks = Math.round((target.getTime() - base.getTime()) / 604800000);
-      round = latest.epsd + Math.max(1, weeks);
-    }
+    var t = targetDrawFor(now);
     var midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var dday = Math.round((target.getTime() - midnight.getTime()) / 86400000);
-    return { round: round, date: target, key: todayKey(target), dday: dday, latest: latest };
+    var dday = Math.round((t.date.getTime() - midnight.getTime()) / 86400000);
+    return { round: t.round, date: t.date, key: t.key, dday: dday, latest: t.latest, draw: t.draw };
   }
 
   function weekOwner() {
@@ -653,40 +678,94 @@
   }
 
   /* ───── 저장한 번호 ───── */
-  function savedDate(item) {
-    var d = new Date(item.at);
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  function latestDraw() {
+    return (state.data && state.data.draws && state.data.draws[0]) || null;
   }
-  /* 저장한 날 이후에 추첨된 회차 — 지난 회차에 당첨된 적이 있는지 함께 보여 주기 위해 씁니다 */
-  function drawsAfter(item) {
-    var from = savedDate(item);
-    return state.data.draws.filter(function (d) { return d.date > from; });
+  function drawDateText(draw) { return draw.date.replace(/-/g, "."); }
+  /* "12.12" — 좁은 배지·토스트에 쓰는 짧은 날짜 */
+  function shortDate(key) {
+    var p = String(key || "").split("-");
+    return p.length === 3 ? p[1] + "." + p[2] : "";
   }
-  function bestRank(item) {
+
+  /* 회차 하나의 결과 — state.data.draws에서 그 회차만 찾습니다 (없으면 아직 결과가 없음) */
+  function drawByRound(round) {
+    var draws = (state.data && state.data.draws) || [];
+    if (!round) return null;
+    for (var i = 0; i < draws.length; i++) if (draws[i].epsd === round) return draws[i];
+    return null;
+  }
+  /* 회차의 추첨일 — 결과가 아직 없으면 최근 발표 회차에서 주 단위로 세어 구합니다 */
+  function roundDateKey(round, draw) {
+    if (draw) return draw.date;
+    var latest = latestDraw();
+    if (!latest || !round) return "";
+    var d = new Date(latest.date + "T00:00:00");
+    d.setDate(d.getDate() + (round - latest.epsd) * 7);
+    return todayKey(d);
+  }
+  /* 저장 항목의 목표 회차 — 저장할 때 기록해 둔 값을 씁니다.
+     기록이 없는 예전 항목은 저장 시각으로 계산합니다(migrateSaved가 저장소에 되씁니다). */
+  function roundOf(item) {
+    var r = Number(item && item.targetRound);
+    if (r > 0 && r === Math.floor(r)) return r;
+    return targetRoundFromAt(item && item.at);
+  }
+  function targetRoundFromAt(at) {
+    var d = at ? new Date(at) : null;
+    var latest = latestDraw();
+    if (d && !isNaN(d.getTime())) {
+      var t = targetDrawFor(d);
+      if (t.round > 0) return t.round;
+    }
+    /* 저장 시각 정보가 깨진 항목 — 목표 회차를 알 수 없으므로 다음 회차로 보수 처리합니다 */
+    return (latest ? latest.epsd : 0) + 1;
+  }
+  /* targetRound가 없는 기존 저장분에 목표 회차를 채우고 localStorage에 되써서 이후 고정합니다 */
+  function migrateSaved() {
+    var changed = false;
+    (state.saved || []).forEach(function (s) {
+      var r = Number(s.targetRound);
+      if (r > 0 && r === Math.floor(r)) return;
+      s.targetRound = targetRoundFromAt(s.at);
+      changed = true;
+    });
+    if (changed) store(LS.saved, state.saved);
+    return changed;
+  }
+
+  /* 목표 회차 "이후"에 추첨된 회차만 훑습니다 — 목표 회차 이전 회차와의 우연 일치를
+     '지난 회차 당첨'으로 보여 주면 같은 혼란이 생깁니다.
+     목표 회차 결과가 아직 없으면 이후 회차도 없으므로 아무 배지도 뜨지 않습니다. */
+  function bestRankAfter(item, round) {
+    if (!round) return null;
     var best = null;
-    drawsAfter(item).forEach(function (draw) {
+    ((state.data && state.data.draws) || []).forEach(function (draw) {
+      if (!(draw.epsd > round)) return;
       var r = Saju.winRank(item.nums, draw);
       if (r && r.rank > 0 && (!best || r.rank < best.rank)) best = Object.assign({}, r, { epsd: draw.epsd });
     });
     return best;
   }
 
-  /* 당첨 확인의 대조 기준 — 오늘 추첨 전이든 후든, 저장 날짜와 상관없이
-     가장 최근에 발표된 회차와 바로 대조합니다. */
-  function latestDraw() {
-    return (state.data && state.data.draws && state.data.draws[0]) || null;
+  /* 지금 저장하면 어느 회차와 대조되는지 — "1254회(12.12 추첨)" */
+  function nowTargetText() {
+    var t = targetDrawFor(new Date());
+    if (!t.round) return "다음 추첨 회차";
+    var sd = shortDate(roundDateKey(t.round, t.draw));
+    return t.round + "회" + (sd ? "(" + sd + " 추첨)" : "");
   }
-  function drawDateText(draw) { return draw.date.replace(/-/g, "."); }
 
-  /* 비교 기준 회차의 당첨번호 6개 + 보너스 공 7개 */
+  /* 요약 헤더 — 최근 발표 회차의 당첨번호 6개 + 보너스 공 7개를 보여 주되,
+     대조 기준은 항목마다의 목표 회차임을 분명히 적습니다 */
   function checkSummaryHtml(draw) {
     return '<div class="cs-top">' +
-        '<span class="cs-round"><b>' + draw.epsd + '회</b> 기준</span>' +
+        '<span class="cs-round">최근 발표 <b>' + draw.epsd + '회</b></span>' +
         '<span class="cs-date">' + drawDateText(draw) + ' 추첨</span>' +
       '</div>' +
       '<div class="cs-balls">' + draw.n.map(function (n, i) { return lottoBall(n, true, { delay: i * 30 }); }).join("") +
         '<span class="lplus">+</span>' + lottoBall(draw.b, true, { bonus: true, delay: 180 }) + '</div>' +
-      '<p class="cs-note">가장 최근에 발표된 회차와 바로 대조합니다. 저장한 날짜와 상관없이 이 회차의 당첨번호로 맞은 개수를 세고, 다음 추첨(' + (draw.epsd + 1) + '회) 결과가 나오면 자동으로 바뀝니다.</p>';
+      '<p class="cs-note">저장한 번호는 <b>저장할 때의 다음 추첨 회차</b>와 대조합니다. 지금 저장하면 <b>' + nowTargetText() + '</b> 결과와 대조되고, 그 회차 결과가 나오면 자동으로 바뀝니다.</p>';
   }
 
   function renderSaved() {
@@ -694,7 +773,7 @@
     var ref = latestDraw();
     var sum = $("#checkSummary");
     if (!state.saved.length) {
-      $("#savedList").innerHTML = '<div class="empty">마음에 드는 조합을 저장해 보세요. 저장한 번호는 최근 발표 회차와 바로 대조합니다.</div>';
+      $("#savedList").innerHTML = '<div class="empty">마음에 드는 조합을 저장해 보세요. 저장한 번호는 저장할 때의 다음 추첨 회차와 대조합니다. 지금 저장하면 ' + nowTargetText() + ' 결과와 대조됩니다.</div>';
       if (sum) { sum.hidden = true; sum.innerHTML = ""; }
       return;
     }
@@ -703,24 +782,33 @@
       else { sum.hidden = true; sum.innerHTML = ""; }
     }
     $("#savedList").innerHTML = state.saved.map(function (s) {
-      var r = ref ? Saju.winRank(s.nums, ref) : null;
-      var bonusHit = !!(ref && s.nums.indexOf(ref.b) >= 0);
-      var hist = bestRank(s);
+      var round = roundOf(s);
+      var draw = drawByRound(round);       /* 이 항목이 대조할 회차의 결과 (없으면 결과 대기) */
       var dt = new Date(s.at);
-      var when = pad(dt.getMonth() + 1) + "." + pad(dt.getDate());
-      var badge;
-      if (!r) badge = '<span class="badge">회차 대기</span>';
-      else if (r.rank > 0) badge = '<span class="badge win">' + r.label + " (" + r.hit + "개)</span>";
-      else if (r.hit > 0) badge = '<span class="badge near">' + r.hit + "개 일치</span>";
-      else badge = '<span class="badge">낙첨 (0개)</span>';
-      /* 지난 회차에 당첨된 적이 있으면 함께 남겨 둡니다 */
-      var past = (hist && (!r || hist.epsd !== ref.epsd)) ? '<span class="badge past-win">' + hist.epsd + "회 " + hist.label + "</span>" : "";
+      var when = isNaN(dt.getTime()) ? "" : pad(dt.getMonth() + 1) + "." + pad(dt.getDate());
+      var badge, bonus = "", past = "";
+      var hits = null;                     /* 당첨 표시를 입힐 회차 — 결과가 없으면 null */
+      if (!draw) {
+        /* 그 회차 결과가 아직 없음 — 공의 당첨 표시·보너스 배지·일치 개수를 모두 끕니다 */
+        var sd = shortDate(roundDateKey(round, null));
+        badge = '<span class="badge pending">결과 대기' + (sd ? " · " + sd + " 추첨" : "") + '</span>';
+      } else {
+        hits = draw;
+        var r = Saju.winRank(s.nums, draw);
+        if (r.rank > 0) badge = '<span class="badge win">' + r.label + " (" + r.hit + "개)</span>";
+        else if (r.hit > 0) badge = '<span class="badge near">' + r.hit + "개 일치</span>";
+        else badge = '<span class="badge">낙첨 (0개)</span>';
+        if (s.nums.indexOf(draw.b) >= 0) bonus = '<span class="badge bonusb">보너스 ' + pad(draw.b) + '</span>';
+        /* 목표 회차 이후 회차에서 당첨된 적이 있으면 함께 남겨 둡니다 */
+        var hist = bestRankAfter(s, round);
+        if (hist) past = '<span class="badge past-win">' + hist.epsd + "회 " + hist.label + "</span>";
+      }
+      var roundBadge = round ? '<span class="badge round">' + round + "회</span>" : "";
       return '<div class="saved-item">' +
-        '<div class="row1"><span class="when">' + when + '</span>' + badge +
-          (bonusHit ? '<span class="badge bonusb">보너스 ' + pad(ref.b) + '</span>' : "") + past +
+        '<div class="row1"><span class="when">' + when + '</span>' + roundBadge + badge + bonus + past +
           '<button class="del" data-del="' + s.id + '" aria-label="삭제">×</button></div>' +
         '<div class="nums">' + s.nums.map(function (n) {
-          return lottoBall(n, !!(ref && ref.n.indexOf(n) >= 0), { bonus: !!(ref && n === ref.b) });
+          return lottoBall(n, !!(hits && hits.n.indexOf(n) >= 0), { bonus: !!(hits && n === hits.b) });
         }).join("") + '</div>' +
         '</div>';
     }).join("");
@@ -879,18 +967,40 @@
       if (e.target === $("#adModal")) closeAd();
     });
 
+    /* 당첨 확인 — 항목마다의 목표 회차 결과로 집계합니다.
+       결과가 나온 항목이 없으면 "아직 결과가 없습니다"로만 알리고 낙첨을 단정하지 않습니다. */
     $("#checkBtn").addEventListener("click", function () {
       if (!state.saved.length) { toast("먼저 번호를 저장해 주세요"); return; }
-      var latest = latestDraw();
-      if (!latest) { toast("회차 정보를 불러오는 중입니다"); return; }
       renderSaved();
-      var best = 0, winners = 0;
+      var settled = {}, pending = {};
       state.saved.forEach(function (s) {
-        var r = Saju.winRank(s.nums, latest);
-        if (r.rank > 0) winners += 1;
-        if (r.hit > best) best = r.hit;
+        var round = roundOf(s);
+        if (!round) return;
+        var draw = drawByRound(round);
+        if (!draw) { pending[round] = (pending[round] || 0) + 1; return; }
+        var g = settled[round] || (settled[round] = { best: 0, winners: 0 });
+        var r = Saju.winRank(s.nums, draw);
+        if (r.rank > 0) g.winners += 1;
+        if (r.hit > g.best) g.best = r.hit;
       });
-      toast(latest.epsd + "회 기준 · 최고 " + best + "개 일치" + (winners ? " · " + winners + "조합 당첨!" : " · 당첨 조합 없음"));
+      var sRounds = Object.keys(settled).map(Number).sort(function (a, b) { return b - a; });
+      var pRounds = Object.keys(pending).map(Number).sort(function (a, b) { return a - b; });
+      var pCnt = pRounds.reduce(function (n, r) { return n + pending[r]; }, 0);
+      if (!sRounds.length) {
+        var pWhat = pRounds.length
+          ? pRounds.map(function (r) { var sd = shortDate(roundDateKey(r, null)); return r + "회" + (sd ? "(" + sd + ")" : ""); }).join("·") + " 결과"
+          : "다음 추첨 회차 결과";
+        toast("아직 결과가 없습니다 · 저장한 번호는 " + pWhat + "와 대조됩니다");
+        return;
+      }
+      var best = 0, winners = 0;
+      sRounds.forEach(function (r) {
+        if (settled[r].best > best) best = settled[r].best;
+        winners += settled[r].winners;
+      });
+      var rTxt = sRounds.length === 1 ? sRounds[0] + "회" : sRounds[sRounds.length - 1] + "~" + sRounds[0] + "회";
+      toast(rTxt + " 결과 · 최고 " + best + "개 일치" + (winners ? " · " + winners + "조합 당첨" : " · 낙첨") +
+        (pRounds.length ? " · " + pRounds.join("·") + "회 대기 " + pCnt + "조합" : ""));
       var sum = $("#checkSummary");
       if (sum && sum.hidden === false && sum.scrollIntoView) sum.scrollIntoView({ behavior: "smooth", block: "center" });
     });
@@ -1039,6 +1149,8 @@
     if (window.Premium) window.Premium.render();
 
     loadData().then(function () {
+      /* 회차 데이터를 받은 뒤 예전 저장분(targetRound 없음)에 목표 회차를 채워 고정합니다 */
+      migrateSaved();
       renderLatest();
       renderNumbers();
       renderSaved();

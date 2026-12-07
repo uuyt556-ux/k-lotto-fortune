@@ -359,9 +359,11 @@ select:disabled { opacity: .55; }
 /* ───── 기록 ───── */
 .saved-item { padding: 10px 0; border-bottom: 1px dashed var(--line); }
 .saved-item:last-child { border-bottom: 0; }
-.saved-item .row1 { display: flex; align-items: center; gap: 5px; margin-bottom: 7px; }
+.saved-item .row1 { display: flex; align-items: center; gap: 5px; margin-bottom: 7px; flex-wrap: wrap; row-gap: 4px; }
 .saved-item .when { font-size: 10px; color: var(--meok-3); line-height: 1.3; }
 .saved-item .badge { font-size: 10.5px; padding: 2px 7px; border-radius: 6px; background: rgba(30, 27, 24, .055); color: var(--meok-2); white-space: nowrap; }
+.saved-item .badge.round { background: rgba(201, 151, 44, .13); color: var(--gold-d); font-weight: 700; letter-spacing: .2px; }
+.saved-item .badge.pending { background: rgba(201, 151, 44, .07); color: var(--meok-2); border: 1px dashed rgba(201, 151, 44, .5); font-weight: 500; }
 .saved-item .badge.win { background: rgba(184, 59, 42, .13); color: var(--juhong); font-weight: 700; }
 .saved-item .badge.near { background: rgba(201, 151, 44, .18); color: var(--gold-d); font-weight: 600; }
 .saved-item .badge.bonusb { background: rgba(66, 133, 244, .13); color: #1F5FD0; font-weight: 600; }
