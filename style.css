@@ -850,6 +850,18 @@ select:disabled { opacity: .55; }
 .bank-copy:active { transform: translateY(1px); }
 .pay-guide { margin: 9px 0 0; font-size: 11px; color: var(--meok-2); line-height: 1.65; }
 .pay-guide a { color: var(--gold-d); text-decoration: underline; text-underline-offset: 2px; }
+.bank-mail {
+  display: inline-block; margin-top: 2px; padding: 7px 12px; border-radius: 9px;
+  background: var(--cheongja); color: #FFFDF6 !important; text-decoration: none !important;
+  font-weight: 700; font-size: 12px;
+}
+.bank-mail:active { transform: translateY(1px); }
+.bank-mail-addr { font-size: 10.5px; color: var(--meok-2); letter-spacing: .2px; }
+.my-code-box { margin-top: 10px; }
+.my-code {
+  flex: 1 1 auto; min-width: 0; font-family: var(--serif); font-size: 17px; letter-spacing: 2px;
+  color: var(--meok); padding: 8px 2px; word-break: break-all;
+}
 
 .voucher-box {
   margin-top: 12px; padding: 11px 12px; border-radius: 12px;

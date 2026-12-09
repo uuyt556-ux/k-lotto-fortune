@@ -95,6 +95,10 @@
     contact: "uuyt77@naver.com"
   };
 
+  /* 비로그인 상태에서 요금제를 고른 뒤 가입·로그인을 마치면
+     그 요금제 결제창으로 다시 돌아오게 하기 위한 기억값 */
+  var pendingPlan = null;
+
   /* ───────── 이용권 코드 ─────────
      BC-<등급>-<페이로드 3자><체크섬 2자>   예) BC-P-K7M2Q
        P 복채 패스(월) · Y 1년 패스 · V 황금 사주 패스(월) · L 황금 사주 패스(평생) · W 3일 소원 부적
@@ -377,7 +381,29 @@
     });
   }
 
-  function bankBoxHtml(amount) {
+  /* 입금 확인 메일 — 제목·본문을 미리 채워 고객은 '보내기'만 누르면 됩니다 */
+  function mailtoHref(amount, planName) {
+    var u = currentUser();
+    var subject = "[복채로또] 입금 확인 요청 · " + (planName ? planName + " · " : "") + won(amount) + "원";
+    var d = new Date();
+    var lines = [
+      "복채로또 계좌이체 입금을 확인해 주세요.",
+      "",
+      "· 요금제: " + (planName || "이용권"),
+      "· 금액: " + won(amount) + "원",
+      "· 입금자명: " + (u ? (u.nick || "") : ""),
+      "· 입금일시: " + (d.getMonth() + 1) + "월 " + d.getDate() + "일",
+      "· 가입 계정(코드 받을 이메일): " + (u ? u.email : ""),
+      "",
+      "입금자명과 입금 시각이 다르면 고쳐서 보내주세요.",
+      "이용권 코드를 보내주시면 바로 등록하겠습니다."
+    ];
+    return "mailto:" + BANK.contact +
+      "?subject=" + encodeURIComponent(subject) +
+      "&body=" + encodeURIComponent(lines.join("\n"));
+  }
+
+  function bankBoxHtml(amount, planName) {
     return '<div class="bank-box">' +
       '<div class="bank-title">계좌이체로 입금해 주세요</div>' +
       '<div class="bank-row"><span>은행</span><b>' + BANK.bank + '</b></div>' +
@@ -386,9 +412,11 @@
       '<div class="bank-row"><span>예금주</span><b>' + BANK.holder + '</b></div>' +
       '<div class="bank-row bank-amount"><span>입금 금액</span><b>' + won(amount) + '원</b></div>' +
       '</div>' +
-      '<p class="pay-guide">입금자명에 <b>본인 성함 또는 닉네임</b>을 적어 주시고, 입금 확인 문의를 ' +
-        '<a href="mailto:' + BANK.contact + '">' + BANK.contact + '</a> 로 보내주시면 <b>이용권 코드</b>를 보내드립니다. ' +
-        '받은 코드를 아래에 입력하면 바로 적용됩니다.</p>';
+      '<p class="pay-guide">입금자명에 <b>본인 성함 또는 닉네임</b>을 적어 주세요. 입금하신 뒤 아래 버튼을 누르면 ' +
+        '요금제·금액·가입 계정이 메일에 미리 채워집니다 — 그대로 <b>보내기</b>만 누르시면 <b>이용권 코드</b>를 보내드립니다.</p>' +
+      '<p class="pay-guide"><a class="bank-mail" href="' + mailtoHref(amount, planName).replace(/"/g, '&quot;') + '">메일로 입금 확인 요청 보내기</a>' +
+        ' <span class="bank-mail-addr">' + BANK.contact + '</span></p>' +
+      '<p class="pay-guide">받은 코드를 아래에 입력하면 바로 적용됩니다.</p>';
   }
 
   function voucherBoxHtml(prefix, label, placeholder) {
@@ -418,6 +446,21 @@
           toast(BANK.bank + " " + BANK.account + " 계좌번호를 복사했습니다");
         }).catch(function () {
           toast("계좌번호 " + BANK.account + " 를 길게 눌러 복사해 주세요");
+        });
+      });
+    });
+  }
+
+  /* 등록된 이용권 코드 복사 버튼 */ 
+  function bindCodeCopy(root) {
+    $$("[data-copy-code]", root || document).forEach(function (b) {
+      b.addEventListener("click", function () {
+        var code = b.getAttribute("data-copy-code") || "";
+        if (!code) return;
+        copyText(code).then(function () {
+          toast("이용권 코드 " + code + " 를 복사했습니다");
+        }).catch(function () {
+          toast("코드를 길게 눌러 복사해 주세요");
         });
       });
     });
@@ -752,6 +795,21 @@
     /* 계좌이체 이용권은 자동갱신이 없어 해지·철회 버튼이 필요 없습니다 */
     var actions = "";
 
+    /* 등록한 이용권 코드를 그대로 보여주고 복사·보관을 안내합니다
+       (기기 변경·캐시 삭제 시 이 코드로 복구) */
+    var voucherBlock = "";
+    if (sub && sub.voucher) {
+      voucherBlock =
+        '<div class="voucher-box my-code-box">' +
+          '<div class="voucher-title">내 이용권 코드</div>' +
+          '<div class="voucher-row">' +
+            '<b class="my-code">' + esc(sub.voucher) + '</b>' +
+            '<button type="button" class="bank-copy" data-copy-code="' + esc(sub.voucher) + '">코드 복사</button>' +
+          '</div>' +
+          '<p class="voucher-msg ok" style="margin-top:7px">이 코드를 꼭 보관해 주세요. 폰을 바꾸거나 브라우저 기록을 지우면 이용권이 사라지는데, 새 기기에서 같은 코드를 다시 입력하면 그대로 복구됩니다. 카카오톡 나에게 보내기나 메모장에 저장해 두세요.</p>' +
+        '</div>';
+    }
+
     body.innerHTML =
       '<div class="who">' +
         '<span class="who-avatar">' + esc((displayName() || "?").slice(0, 1)) + "</span>" +
@@ -762,6 +820,7 @@
         '<div class="kv"><span>내 번호 저장</span><b>' + saved.length + " / " + (limit ? limit + "개" : "무제한") + "</b></div>" +
         '<div class="kv"><span>이번 주 복채 5조합</span><b>' + weekLine() + "</b></div>" +
       "</div>" +
+      voucherBlock +
       (t === "free"
         ? '<button type="button" class="btn btn-primary" data-my="plans" style="margin:12px 0 4px">멤버십 보고 광고 없이 쓰기</button>'
         : '<button type="button" class="btn btn-ghost" data-my="plans" style="margin:12px 0 4px">요금제 변경 · 연장</button>') +
@@ -777,6 +836,7 @@
       '<p class="tiny center" style="margin-top:12px">이용권은 등록한 기기(브라우저)에서만 유효합니다. 이용 기간이 끝나면 자동으로 무료 회원이 되고, 추가 결제는 없습니다.</p>';
 
     bindMy();
+    bindCodeCopy(body);
   }
 
   function bindMy() {
@@ -833,6 +893,7 @@
     var plan = PLANS[planId];
     if (!plan) return;
     if (!currentUser()) {
+      pendingPlan = plan.id;
       toast("로그인하면 입금 안내와 이용권 코드 등록을 할 수 있습니다");
       openAuth("signup");
       return;
@@ -856,7 +917,7 @@
              : '<div class="kv"><span>등록 시 적용</span><b>평생 (추가 결제 없음)</b></div>') +
         '<div class="kv"><span>계정</span><b>' + esc(displayName()) + " · " + esc(u.email) + "</b></div>" +
       "</div>" +
-      bankBoxHtml(plan.price) +
+      bankBoxHtml(plan.price, plan.name) +
       voucherBoxHtml("pay", "입금 확인 후 받은 이용권 코드") +
       '<p class="tiny" style="text-align:left;margin-top:10px">청약철회: 결제 후 7일 이내 콘텐츠를 이용하지 않았다면 전액 환불됩니다. 열람을 시작한 뒤에는 디지털 콘텐츠 특성상 환불이 제한될 수 있습니다. 이용권은 등록한 기기에서만 유효하며, 이용 기간이 끝나면 자동으로 무료 회원이 됩니다.</p>' +
       '<button type="button" class="btn btn-ghost" id="payCancel" style="margin-top:10px">닫기</button>';
@@ -901,6 +962,13 @@
     toast((displayName() || "회원") + "님, 환영합니다");
     if (birth) linkBirth(birth);
     else if (!u || !u.birth) { /* 사주는 기존 입력값 유지 */ }
+
+    /* 가입·로그인을 마치면 고르고 있던 요금제 결제창으로 되돌아갑니다 */
+    if (pendingPlan) {
+      var want = pendingPlan;
+      pendingPlan = null;
+      setTimeout(function () { openPay(want); }, 80);
+    }
   }
 
   /* 가입 시 받은 생년월일을 사주 입력 폼에 연결하고 계산까지 실행 */
