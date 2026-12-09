@@ -822,13 +822,6 @@
   function hookLines(c, r) {
     var H = HOOK[voice()];
     var L = [];
-    if (PLAY && !c.guest) {
-      /* 무료·광고형: 요금제 대신 '무료로 열려 있음'을 알리고 콘텐츠로 안내 */
-      L.push({ t: f(H.playOpen, c, r) });
-      if (c.ny && c.cautionM) L.push({ t: f(H.vipCaution, c, r + 1), cta: "annual" });
-      L.push({ t: f(H.vipClose, c, r + 2), cta: c.ny ? "annual" : "numbers" });
-      return L;
-    }
     if (c.tier === "vip") {
       L.push(f(H.vip, c, r));
       if (c.ny && c.cautionM) L.push({ t: f(H.vipCaution, c, r + 1), cta: "annual" });
@@ -928,32 +921,6 @@
 
     function add(go, label, cls) { rows.push({ go: go, label: label, cls: cls || "btn-primary" }); }
 
-    if (PLAY) {
-      /* 무료·광고형: 결제 안내 대신 무료 이용 안내 */
-      if (kind === "birth") {
-        add("saju", "내 사주 입력하고 점사 듣기", "btn-gold");
-        note = "생년월일은 이 기기 안에서만 계산·저장돼요";
-      } else if (kind === "signup" && !user) {
-        add("signup", "무료 회원가입하고 마저 듣기", "btn-gold");
-        note = "가입 30초 · 모든 기능 무료 · 계정은 이 기기에만 저장";
-      } else if (kind === "wish") {
-        add("wish", "3일 소원 부적 만들기", "btn-gold");
-        note = "카드 만들기·원본 저장 모두 무료예요";
-      } else if (kind === "annual") {
-        add("annual", "2027 신년 총운세 보기", "btn-gold");
-        note = "네 갈래 총운과 열두 달 전체가 열려 있어요";
-      } else {
-        add("numbers", "오늘의 5조합 보기", "btn-gold");
-        note = "광고를 포함한 무료 앱이에요";
-      }
-      return '<div class="wt-cta-box">' +
-        '<div class="wt-cta-btns">' + rows.map(function (r) {
-          return '<button type="button" class="btn ' + r.cls + '" data-wt-go="' + r.go + '">' + esc(r.label) + "</button>";
-        }).join("") + "</div>" +
-        (note ? '<p class="wt-cta-note">' + esc(note) + "</p>" : "") +
-        "</div>";
-    }
-
     if (kind === "birth") {
       add("saju", "내 사주 입력하고 점사 듣기", "btn-gold");
       note = "생년월일은 이 기기 안에서만 계산·저장돼요";
@@ -976,7 +943,7 @@
     } else if (tier === "free") {
       add("pay:monthly", "복채 패스 6,900원으로 열기", "btn-gold");
       add("pay:annual", "1년 패스 59,000원 · 월 4,917원꼴", "btn-ghost");
-      note = "계좌이체 후 이용권 코드로 바로 열려요";
+      note = PLAY ? "Google Play 결제로 바로 열려요" : "계좌이체 후 이용권 코드로 바로 열려요";
     } else if (tier === "monthly" || tier === "annual") {
       add("pay:vip_monthly", "황금 사주 패스 · 월 12,900원", "btn-gold");
       add("pay:vip_lifetime", "평생 89,000원 · 한 번만", "btn-ghost");

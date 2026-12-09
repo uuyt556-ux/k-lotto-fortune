@@ -4,6 +4,15 @@
 
   /* 플레이스토어 앱(?channel=play)은 무료·광고형 모드로 동작합니다 */
   var PLAY = !!window.BOKCHAE_PLAY;
+  /* 플레이 앱이 '전 기능 무료' 모드인지 — account.js의 PLAY_PAID_GATE가 결정합니다.
+     (등급제이면 잠금·결제 UI를 그대로 쓰고, 무료 모드면 예전처럼 광고 톤으로 보여 줍니다) */
+  function playFreeMode() {
+    return !!(PLAY && !(window.Membership && window.Membership.Play && window.Membership.Play.gate));
+  }
+  function applyPlayChannel() {
+    var pl = $("#privacyLink");
+    if (pl) pl.setAttribute("href", "./privacy.html?channel=play");
+  }
 
   var LS = {
     saju: "unmyeong.saju.v1",
@@ -609,7 +618,7 @@
     var t = M ? M.tier() : "free";
     var info = weekInfo();
     var tag = $("#weeklyRound");
-    if (tag) tag.textContent = paid ? (PLAY ? "무료 개방" : ((M && M.TIER_NAME && M.TIER_NAME[t]) || "복채 패스")) : "복채 패스";
+    if (tag) tag.textContent = paid ? ((M && M.TIER_NAME && M.TIER_NAME[t]) || "복채 패스") : "복채 패스";
 
     if (!paid) {
       body.innerHTML =
@@ -825,26 +834,31 @@
 
   /* ───── 보상형 광고(모의) ───── */
   var adTimer = null;
-  var AD_TXT = PLAY
-    ? {
+  var AD_TXT = {
+    title: "잠시 후 열립니다",
+    desc: "짧은 광고가 끝나면 오늘의 황금 5조합과 사주 리포트가 열립니다.",
+    doneTitle: "열렸습니다",
+    doneDesc: "오늘의 황금 5조합과 상세 사주 리포트가 열렸습니다.",
+    doneBtn: "5조합 · 리포트 열기"
+  };
+  function adText() {
+    if (playFreeMode()) {
+      return {
         title: "잠시 후 열립니다",
         desc: "무료로 이용 중이에요 · 짧은 광고가 끝나면 오늘의 5조합과 사주 리포트가 열립니다.",
         doneTitle: "열렸습니다",
         doneDesc: "오늘의 황금 5조합과 상세 사주 리포트가 열렸습니다.",
         doneBtn: "5조합 · 리포트 열기"
-      }
-    : {
-        title: "복채를 받는 중",
-        desc: "짧게 기다리면 오늘의 황금 5조합과 상세 사주 리포트가 열립니다.",
-        doneTitle: "복채를 받았습니다",
-        doneDesc: "오늘의 황금 5조합과 상세 사주 리포트가 열렸습니다.",
-        doneBtn: "5조합 · 리포트 열기"
       };
+    }
+    return AD_TXT;
+  }
   function openAd() {
     var modal = $("#adModal");
+    var T = adText();
     modal.classList.add("show");
-    $("#adTitle").textContent = AD_TXT.title;
-    $("#adDesc").textContent = AD_TXT.desc;
+    $("#adTitle").textContent = T.title;
+    $("#adDesc").textContent = T.desc;
     var sec = 3, total = 3;
     $("#adSec").textContent = sec;
     $("#adDone").disabled = true;
@@ -859,10 +873,10 @@
       if (sec <= 0) {
         clearInterval(adTimer);
         $("#adDone").disabled = false;
-        $("#adDone").textContent = AD_TXT.doneBtn;
+        $("#adDone").textContent = T.doneBtn;
         $("#adSec").textContent = "✓";
-        $("#adTitle").textContent = AD_TXT.doneTitle;
-        $("#adDesc").textContent = AD_TXT.doneDesc;
+        $("#adTitle").textContent = T.doneTitle;
+        $("#adDesc").textContent = T.doneDesc;
       } else {
         $("#adSec").textContent = sec;
       }
@@ -873,8 +887,7 @@
     $("#adModal").classList.remove("show");
     $("#adTitle").textContent = AD_TXT.title;
     $("#adDesc").textContent = AD_TXT.desc;
-  }
-  function unlock() {
+  }  function unlock() {
     state.unlocked = true;
     store(LS.unlock, { date: state.todayKey });
     renderNumbers();
@@ -1042,7 +1055,9 @@
     if (bar) {
       if (PLAY) {
         var slot = $(".ad-slot", bar);
-        if (slot) slot.textContent = "복채로또 · 이번 주 복채 5조합 무료 공개 · 2027 총운 전체 열림";
+        if (slot) slot.textContent = playFreeMode()
+          ? "복채로또 · 이번 주 복채 5조합 무료 공개 · 2027 총운 전체 열림"
+          : "복채로또 · 매주 토요일 복채 5조합 · 2027 신년 총운세";
       }
       if (paid) {
         bar.style.display = "none";
@@ -1134,7 +1149,10 @@
     renderSaved();
     renderLatest();
     renderNumbers();
-    if (PLAY) applyPlayUi();
+    if (PLAY) {
+      applyPlayChannel();
+      if (playFreeMode()) applyPlayUi();
+    }
     bind();
 
     /* 첫 화면: 주소에 섹션 해시가 있으면 그 화면을, 없으면 오늘의 기운 */

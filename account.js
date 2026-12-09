@@ -82,10 +82,14 @@
   var TIER_NAME = { free: "무료 회원", monthly: "복채 패스", annual: "1년 패스", vip: "황금 사주 패스" };
 
   /* ───────── 채널 ─────────
-     플레이스토어 앱(?channel=play)은 무료·광고형 모드로 동작합니다.
-     · 모든 콘텐츠(총운·분야별·주의할 달·5조합·길일 달력·부적 카드)를 무료 개방
-     · 광고 대체 톤(자체 배너 + 3초 대기)은 유지, 계좌이체·이용권 코드·요금표는 사용하지 않음 */
+     · 웹(일반 접속): 계좌이체 → 이용권 코드 등록 방식 그대로
+     · 플레이스토어 앱(?channel=play): 웹과 같은 등급제 + Google Play 인앱결제(Digital Goods API)
+       무료 회원은 오늘의 5조합·매주 5조합·심층 리포트·신년 총운세 등이 잠기고,
+       결제하면 열립니다. 결제·복원은 아래 PlayBilling 이 담당합니다.
+     · PLAY_PAID_GATE = false 로 두면 v1.0.0처럼 전 기능 무료·광고형 모드로 돌아갑니다. */
   var PLAY = !!global.BOKCHAE_PLAY;
+  var PLAY_PAID_GATE = true;                 /* 플레이 앱도 유료 등급제(대표님 결정 2026-12-09) */
+  var PLAY_FREE = PLAY && !PLAY_PAID_GATE;   /* 전 기능 무료·광고형 모드(예전 동작) */
 
   /* ───────── 입금 계좌 ───────── */
   var BANK = {
@@ -209,16 +213,18 @@
 
   /* ───────── 구독 ───────── */
   function subsAll() { return load(K.subs, {}) || {}; }
-  function rawSub() {
+  /* 로그인 전에 산 플레이스토어 이용권도 잃지 않도록, 계정이 없으면 기기 키에 보관합니다 */
+  function subKey() {
     var s = session();
-    if (!s) return null;
-    return subsAll()[s.email] || null;
+    return s ? s.email : "__device__";
+  }
+  function rawSub() {
+    return subsAll()[subKey()] || null;
   }
   /* 자동갱신 구독이 만료일을 지나면 다음 주기로 넘깁니다(자동갱신 상품용) */
   function rollRenewals() {
-    var s = session();
-    if (!s) return;
-    var all = subsAll(), sub = all[s.email];
+    var key = subKey();
+    var all = subsAll(), sub = all[key];
     if (!sub || !sub.autoRenew || !sub.expiresAt) return;
     var plan = PLANS[sub.plan];
     if (!plan || !plan.months) return;
@@ -229,7 +235,7 @@
       sub.lastRenewedAt = new Date().toISOString();
       changed = true;
     }
-    if (changed) { all[s.email] = sub; save(K.subs, all); }
+    if (changed) { all[key] = sub; save(K.subs, all); }
   }
   function activeSub() {
     var sub = rawSub();
@@ -242,8 +248,8 @@
     return sub ? sub.tier : "free";
   }
   function has(feature) {
-    if (PLAY) {
-      /* 무료·광고형: 유료 콘텐츠는 전부 열고, 광고(자체 배너·3초 대기)는 유지 */
+    if (PLAY_FREE) {
+      /* 전 기능 무료·광고형: 유료 콘텐츠는 전부 열고, 광고(자체 배너·3초 대기)는 유지 */
       if (feature === "noAds" || feature === "goldInstant") return false;
       return true;
     }
@@ -251,7 +257,7 @@
     return !!f[feature];
   }
   function saveLimit() {
-    if (PLAY) return 0; /* 플레이스토어 모드: 내 번호 저장 제한 없음 */
+    if (PLAY_FREE) return 0; /* 전 기능 무료 모드: 내 번호 저장 제한 없음 */
     var f = FEATURES[tier()] || FEATURES.free;
     return f.saveLimit; // 0 = 무제한
   }
@@ -498,12 +504,280 @@
     });
   }
 
+  /* ───────── 플레이스토어 인앱결제 ─────────
+     Digital Goods API(window.getDigitalGoodsService) + Payment Request API(https://play.google.com/billing)
+     · 상품 ID는 Play Console > 수익 창출 > 상품 > 인앱 상품 / 정기 결제에 등록한 ID와 같아야 합니다.
+     · 결제창은 Play 스토어 앱이 그리고, 구매 확인·복원은 Digital Goods API로 처리합니다.
+     · purchaseToken은 지금은 이 기기에만 보관합니다(정식 출시 후 서버 검증 연결 지점). */
+  var PLAY_BILLING = "https://play.google.com/billing";
+  var PLAY_SKUS = {
+    bokchae_pass_monthly: { plan: "monthly", type: "subs", name: "복채 패스", period: "월 6,900원", cycle: "매월 자동 갱신" },
+    bokchae_vip_monthly: { plan: "vip_monthly", type: "subs", name: "황금 사주 패스", period: "월 12,900원", cycle: "매월 자동 갱신" },
+    bokchae_pass_yearly: { plan: "annual", type: "inapp", name: "1년 패스", period: "59,000원 / 년", cycle: "1회 결제 · 12개월" },
+    bokchae_vip_lifetime: { plan: "vip_lifetime", type: "inapp", name: "황금 사주 패스 평생", period: "89,000원 / 1회", cycle: "1회 결제 · 평생" },
+    bokchae_wish_talisman: { plan: "wish", type: "inapp", name: "3일 소원 부적", period: "10,000원 / 1건", cycle: "1회 결제 · 1건" }
+  };
+  var PLAY_ORDER = [
+    "bokchae_pass_monthly", "bokchae_vip_monthly", "bokchae_pass_yearly",
+    "bokchae_vip_lifetime", "bokchae_wish_talisman"
+  ];
+
+  /* Play가 주는 가격(현지 통화)을 화면용 문구로 바꿉니다 */
+  function moneyText(currency, value) {
+    var n = Number(value);
+    if (value == null || !isFinite(n)) return "";
+    if (currency === "KRW") return won(n) + "원";
+    try {
+      return n.toLocaleString("ko-KR", { style: "currency", currency: currency || "KRW" });
+    } catch (e) { return (currency || "") + " " + n; }
+  }
+
+  var PlayBilling = {
+    /* 이 앱(브라우저)이 Play 결제를 쓸 수 있는 환경인지 */
+    supported: function () {
+      return !!(PLAY && global.getDigitalGoodsService && global.PaymentRequest);
+    },
+    _svc: null, _svcP: null,
+    service: function () {
+      if (PlayBilling._svc) return Promise.resolve(PlayBilling._svc);
+      if (PlayBilling._svcP) return PlayBilling._svcP;
+      PlayBilling._svcP = global.getDigitalGoodsService(PLAY_BILLING).then(function (svc) {
+        PlayBilling._svc = svc;
+        return svc;
+      });
+      return PlayBilling._svcP;
+    },
+    /* 상품 정보(제목·현지 가격). 실패해도 화면 기본 가격으로 계속 진행합니다 */
+    details: function () {
+      if (!PlayBilling.supported()) return Promise.resolve({});
+      return PlayBilling.service().then(function (svc) {
+        var idsOf = function (type) {
+          return PLAY_ORDER.filter(function (id) { return PLAY_SKUS[id].type === type; });
+        };
+        var one = function (type) {
+          var ids = idsOf(type);
+          if (!ids.length) return Promise.resolve([]);
+          return svc.getDetails(ids, { type: type }).catch(function () {
+            return svc.getDetails(ids).catch(function () { return []; });
+          });
+        };
+        return Promise.all([one("subs"), one("inapp")]).then(function (r) {
+          var map = {};
+          r[0].concat(r[1]).forEach(function (d) { if (d && d.itemId) map[d.itemId] = d; });
+          return map;
+        });
+      }).catch(function () { return {}; });
+    },
+    /* 결제 — 성공하면 { sku, purchaseToken, at } */
+    purchase: function (sku) {
+      var meta = PLAY_SKUS[sku];
+      if (!meta) return Promise.reject(new Error("unknown-sku"));
+      if (!PlayBilling.supported()) return Promise.reject(new Error("unsupported"));
+      return PlayBilling.details().then(function (map) {
+        var d = map[sku] || {};
+        var plan = PLANS[meta.plan];
+        /* 정기 결제는 첫 달 가격(introductoryPrice) 대신 정상가(price)를 보여 줍니다 */
+        var price = d.price || null;
+        var amount = (price && price.currency && price.value != null)
+          ? { currency: price.currency, value: String(price.value) }
+          : { currency: "KRW", value: String(plan ? plan.price : 0) };
+        var request = new global.PaymentRequest(
+          [{ supportedMethods: PLAY_BILLING, data: { sku: sku } }],
+          { total: { label: d.title || meta.name, amount: amount } }
+        );
+        return request.show().then(function (response) {
+          var det = response.details || {};
+          var token = det.purchaseToken || det.token || "";
+          /* 3일 안에 승인하지 않으면 Play가 자동 환불하므로 바로 acknowledge 합니다 */
+          var ack = token
+            ? PlayBilling.service().then(function (svc) {
+              return svc.acknowledge(token, meta.type).catch(function () { /* 이미 승인됨 */ });
+            }).catch(function () {})
+            : Promise.resolve();
+          return ack.then(function () {
+            return (response.complete ? response.complete("success").catch(function () {}) : Promise.resolve());
+          }).then(function () {
+            return { sku: sku, purchaseToken: token, at: new Date().toISOString() };
+          });
+        });
+      });
+    },
+    /* 구매 복원 — 이 Google 계정의 구매 내역에서 이용권을 찾아 다시 적용합니다 */
+    restore: function () {
+      if (!PlayBilling.supported()) return Promise.reject(new Error("unsupported"));
+      return PlayBilling.service().then(function (svc) {
+        var list = function (type) {
+          return svc.listPurchases({ type: type }).catch(function () { return []; });
+        };
+        return Promise.all([list("subs"), list("inapp")]).then(function (r) {
+          var found = [];
+          r[0].concat(r[1]).forEach(function (p) {
+            if (!p || !PLAY_SKUS[p.itemId]) return;
+            found.push({ sku: p.itemId, purchaseToken: p.purchaseToken || "", at: p.purchaseTime || null });
+          });
+          return found;
+        });
+      });
+    }
+  };
+
+  /* 결제한 상품을 이 기기의 이용권으로 반영합니다.
+     restore=true 는 구매 복원이라 남은 기간을 계속 늘리지 않고 구매 시점 기준으로만 계산합니다. */
+  function grantPlayPurchase(p, restore) {
+    var meta = p && PLAY_SKUS[p.sku];
+    if (!meta) return { ok: false, msg: "알 수 없는 상품입니다." };
+    var purchasedAt = p.at ? new Date(p.at) : new Date();
+
+    /* 3일 소원 부적 — 이용권 코드와 같은 방식으로 부적 잠금을 풉니다 */
+    if (meta.plan === "wish") {
+      var code = "GP-" + (p.purchaseToken ? String(p.purchaseToken).slice(-8).toUpperCase() : randId(8).toUpperCase());
+      var usedW = usedCodes();
+      if (usedW[code]) return { ok: true, kind: "wish", code: code, already: true };
+      usedW[code] = { at: new Date().toISOString(), product: "wish", mode: "play" };
+      save(K.vouchers, usedW);
+      if (global.Wish && global.Wish.grant) global.Wish.grant(code);
+      document.dispatchEvent(new CustomEvent("unmyeong:voucher", { detail: { kind: "wish", code: code } }));
+      return { ok: true, kind: "wish", code: code };
+    }
+
+    var plan = PLANS[meta.plan];
+    if (!plan) return { ok: false, msg: "요금제 정보를 확인할 수 없습니다." };
+
+    var key = subKey();
+    var all = subsAll(), prev = all[key];
+    var sameSku = !!(prev && prev.mode === "play" && prev.sku === p.sku);
+    /* 같은 구매를 다시 복원하면 기간을 늘리지 않고 그대로 둡니다 */
+    if (sameSku && p.purchaseToken && prev.purchaseToken === p.purchaseToken) {
+      return { ok: true, kind: "plan", plan: plan, sub: prev, already: true };
+    }
+    var prevActive = !!(prev && prev.tier !== "free" && (!prev.expiresAt || new Date(prev.expiresAt).getTime() > Date.now()));
+    var anchor;
+    if (restore) anchor = purchasedAt;
+    else if (prevActive && prev.plan === plan.id && prev.expiresAt) anchor = new Date(prev.expiresAt);
+    else anchor = new Date();
+    var expiresAt = plan.months ? addMonths(anchor, plan.months).toISOString() : null;
+    /* 복원인데 이미 더 긴 기간이 적용돼 있으면 그대로 둡니다 */
+    if (restore && prevActive && prev.expiresAt && expiresAt && new Date(expiresAt) <= new Date(prev.expiresAt)) {
+      return { ok: true, kind: "plan", plan: plan, sub: prev, already: true };
+    }
+
+    var sub = {
+      plan: plan.id,
+      tier: plan.tier,
+      name: plan.name,
+      price: plan.price,
+      currency: "KRW",
+      startedAt: (prev && prev.plan === plan.id && prev.startedAt) ? prev.startedAt : purchasedAt.toISOString(),
+      expiresAt: expiresAt,
+      autoRenew: !!plan.autoRenew,
+      mode: "play",
+      sku: p.sku,
+      purchaseToken: p.purchaseToken || "",
+      renewals: (prevActive && prev.plan === plan.id) ? (prev.renewals || 0) + (restore ? 0 : 1) : 0,
+      orderId: "GP-" + (p.purchaseToken ? String(p.purchaseToken).slice(-10).toUpperCase() : randId(10).toUpperCase())
+    };
+    all[key] = sub;
+    save(K.subs, all);
+    emit();
+    renderMy();
+    return { ok: true, kind: "plan", plan: plan, sub: sub };
+  }
+
+  /* 결제 버튼을 누를 때 — Play 결제창을 띄우고 결과를 반영·안내합니다. */
+  function playBuy(sku, onDone) {
+    if (!PlayBilling.supported()) {
+      toast("지금 환경에서는 스토어 결제를 열 수 없습니다. 플레이스토어에서 설치한 앱에서 이용해 주세요");
+      return;
+    }
+    toast("Google Play 결제창을 여는 중…");
+    PlayBilling.purchase(sku).then(function (res) {
+      var r = grantPlayPurchase(res, false);
+      if (!r.ok) { toast(r.msg || "결제를 반영하지 못했습니다"); return; }
+      if (r.kind === "wish") { toast("3일 소원 부적을 결제했습니다 · 원본 카드를 저장할 수 있어요"); }
+      else { toast(r.plan.name + " 이용권이 적용되었습니다" + (r.sub.expiresAt ? " · " + fmtDate(r.sub.expiresAt) + "까지" : " · 평생 이용")); }
+      if (onDone) onDone(r);
+    }).catch(function (err) {
+      var name = err && err.name;
+      if (name === "AbortError" || name === "NotAllowedError") { toast("결제를 취소했습니다"); return; }
+      if (err && err.message === "unsupported") { toast("지금 환경에서는 스토어 결제를 열 수 없습니다"); return; }
+      toast("결제를 마치지 못했습니다. 잠시 후 다시 시도해 주세요");
+    });
+  }
+
+  /* 구매 복원 버튼 */
+  function playRestore(btn) {
+    if (!PlayBilling.supported()) {
+      toast("지금 환경에서는 구매 복원을 할 수 없습니다. 플레이스토어 앱에서 이용해 주세요");
+      return;
+    }
+    if (btn) btn.disabled = true;
+    toast("구매 내역을 확인하는 중…");
+    PlayBilling.restore().then(function (list) {
+      if (!list.length) { toast("이 Google 계정으로 구매한 이용권이 없습니다"); return; }
+      /* 여러 건이 있으면 남는 기간이 긴 상품을 마지막에 적용해 최종 등급이 되게 합니다 */
+      var rank = function (sku) {
+        var p = PLAY_SKUS[sku] && PLAY_SKUS[sku].plan;
+        if (p === "wish") return -1;
+        if (p === "vip_lifetime") return 3;
+        if (p === "annual") return 2;
+        return 1;
+      };
+      list.sort(function (a, b) { return rank(a.sku) - rank(b.sku); });
+      var best = null;
+      list.forEach(function (p) {
+        var r = grantPlayPurchase(p, true);
+        if (!r.ok || !r.sub) return;
+        if (!best || scoreSub(r.sub) > scoreSub(best.sub)) best = r;
+      });
+      if (best) {
+        toast(best.plan.name + " 이용권을 복원했습니다" + (best.sub.expiresAt ? " · " + fmtDate(best.sub.expiresAt) + "까지" : " · 평생 이용"));
+        renderAll();
+        renderMy();
+      } else {
+        toast("복원할 이용권을 찾지 못했습니다");
+      }
+    }).catch(function () {
+      toast("구매 복원을 마치지 못했습니다. 잠시 후 다시 시도해 주세요");
+    }).then(function () { if (btn) btn.disabled = false; });
+  }
+  function scoreSub(sub) {
+    if (!sub) return 0;
+    if (!sub.expiresAt) return 9e15;
+    return new Date(sub.expiresAt).getTime();
+  }
+
+  /* 로그인 전에(기기 키에) 산 플레이 이용권을 계정으로 옮깁니다 */
+  function migrateDeviceSub() {
+    if (!PLAY) return;
+    var s = session();
+    if (!s) return;
+    var all = subsAll();
+    var dev = all["__device__"];
+    if (!dev) return;
+    var cur = all[s.email];
+    all[s.email] = (cur && scoreSub(cur) >= scoreSub(dev)) ? cur : dev;
+    delete all["__device__"];
+    save(K.subs, all);
+  }
+
   /* ───────── 결제 어댑터 ─────────
      ↓↓ 정식 출시 시 이 객체만 스토어/서버 호출로 바꾸면 됩니다. */
   var Billing = {
     mode: "test",
     /* 실제 구현 예: playBilling.purchase(productId) → purchaseToken → 서버 검증 → entitlement 반환 */
     purchase: function (plan) {
+      /* 플레이스토어 앱은 Google Play 인앱결제로 처리합니다 */
+      var sku = null;
+      PLAY_ORDER.forEach(function (id) {
+        if (!sku && PLAY_SKUS[id].plan === plan.id) sku = id;
+      });
+      if (PLAY && sku) {
+        return PlayBilling.purchase(sku).then(function (res) {
+          var r = grantPlayPurchase(res, false);
+          if (!r.ok) throw new Error("grant-failed");
+          return r.sub;
+        });
+      }
       var s = session();
       if (!s) return Promise.reject(new Error("no-session"));
       var now = new Date();
@@ -526,32 +800,29 @@
       return Promise.resolve(sub);
     },
     cancel: function () {
-      var s = session();
-      if (!s) return false;
-      var all = subsAll(), sub = all[s.email];
+      var key = subKey();
+      var all = subsAll(), sub = all[key];
       if (!sub) return false;
       sub.autoRenew = false;
       sub.canceledAt = new Date().toISOString();
-      all[s.email] = sub;
+      all[key] = sub;
       save(K.subs, all);
       return true;
     },
     resume: function () {
-      var s = session();
-      if (!s) return false;
-      var all = subsAll(), sub = all[s.email];
+      var key = subKey();
+      var all = subsAll(), sub = all[key];
       if (!sub || !PLANS[sub.plan] || !PLANS[sub.plan].autoRenew) return false;
       sub.autoRenew = true;
       delete sub.canceledAt;
-      all[s.email] = sub;
+      all[key] = sub;
       save(K.subs, all);
       return true;
     },
     reset: function () {
-      var s = session();
-      if (!s) return;
+      var key = subKey();
       var all = subsAll();
-      delete all[s.email];
+      delete all[key];
       save(K.subs, all);
     }
   };
@@ -591,7 +862,7 @@
   function renderMemberBar() {
     var el = $("#memberBar");
     if (!el) return;
-    if (PLAY) {
+    if (PLAY_FREE) {
       el.hidden = false;
       el.className = "member-bar tier-free";
       el.innerHTML = '<span class="mb-badge">무료 이용</span>' +
@@ -599,7 +870,17 @@
       return;
     }
     var t = tier();
-    if (t === "free") { el.hidden = true; el.innerHTML = ""; return; }
+    if (t === "free") {
+      /* 플레이 앱 무료 회원: 잠금 안내 + 멤버십으로 */
+      if (PLAY) {
+        el.hidden = false;
+        el.className = "member-bar tier-free";
+        el.innerHTML = '<span class="mb-badge">무료 회원</span>' +
+          "<span>전체 풀이·심층 리포트·매주 5조합은 멤버십에서 열립니다 (Google Play 결제) · <a href='#membership' data-open-plans>멤버십 보기</a></span>";
+        return;
+      }
+      el.hidden = true; el.innerHTML = ""; return;
+    }
     el.hidden = false;
     el.className = "member-bar tier-" + t;
     el.innerHTML =
@@ -661,7 +942,8 @@
   function renderPlans() {
     var box = $("#planList");
     if (!box) return;
-    if (PLAY) { box.innerHTML = ""; return; } /* 스토어 모드: 요금표를 그리지 않음 */
+    if (PLAY_FREE) { box.innerHTML = ""; return; } /* 전 기능 무료 모드: 요금표를 그리지 않음 */
+    if (PLAY) { renderPlayPlans(box); return; }
     var t = tier();
     var free = {
       id: "free", tier: "free", name: "무료 회원", hanja: "無",
@@ -698,7 +980,109 @@
     });
   }
 
-  /* ───────── 내 정보(마이페이지) ───────── */
+  /* ───────── 플레이스토어 요금제(Google Play 결제) ─────────
+     웹과 같은 등급제지만 결제는 계좌이체 대신 Google Play 인앱결제로 합니다. */
+  function playPlanCard(sku, priceMap) {
+    var meta = PLAY_SKUS[sku];
+    var plan = PLANS[meta.plan];
+    var cur = rawSub();
+    var isNow = !!(cur && cur.mode === "play" && cur.sku === sku && tier() !== "free");
+    var d = priceMap && priceMap[sku];
+    var price = (d && d.price) ? (moneyText(d.price.currency, d.price.value) || meta.period) : meta.period;
+    var feats = plan ? plan.features : [
+      "3일 동안 소원을 빌어 주는 부적 카드 1장",
+      "고해상도 1080×1440 PNG 원본 저장",
+      "카카오톡·인스타그램으로 바로 공유"
+    ];
+    var kind = plan ? plan.tier : "wish";
+    var hanja = plan ? plan.hanja : "符";
+    return '<div class="plan plan-' + kind + (isNow ? " now" : "") + '" data-sku="' + sku + '">' +
+      '<div class="plan-top">' +
+        '<span class="plan-name"><i aria-hidden="true">' + hanja + "</i>" + meta.name + "</span>" +
+        (kind === "vip" ? '<span class="plan-badge badge-vip">VIP</span>' : (plan && plan.badge ? '<span class="plan-badge badge-popular">' + plan.badge + "</span>" : "")) +
+        (isNow ? '<span class="plan-now">이용 중</span>' : "") +
+      "</div>" +
+      '<div class="plan-price"><b>' + esc(price) + "</b><em>" + meta.cycle + " · Google Play</em></div>" +
+      '<ul class="plan-feats">' + feats.map(function (f) { return "<li>" + f + "</li>"; }).join("") + "</ul>" +
+      '<button type="button" class="btn ' + (kind === "vip" ? "btn-gold" : "btn-primary") + '" data-play-buy="' + sku + '">' +
+        (isNow ? (plan && plan.months ? "이용 기간 연장" : "이용 중 (평생)") : meta.name + " 구매") +
+      "</button>" +
+      "</div>";
+  }
+
+  function renderPlayPlans(box) {
+    var t = tier();
+    var free = {
+      id: "free", tier: "free", name: "무료 회원", hanja: "無",
+      price: 0, unit: "원", cycle: "평생 무료 · 광고 포함", badge: "",
+      features: [
+        "오늘의 재물운 요약 · 행운 숫자",
+        "사주 추천 1조합",
+        "3초 광고 후 오늘의 황금 5조합",
+        "내 번호 저장 5개"
+      ]
+    };
+    var supported = PlayBilling.supported();
+    var head =
+      '<div class="card-head" style="margin:0 0 8px"><span class="hanja">金</span><h2 style="font-size:15px">멤버십</h2><span class="rule"></span></div>' +
+      '<p class="tiny" style="text-align:left;margin:0 0 10px">무료 회원도 기본 풀이는 그대로 쓸 수 있어요. 결제하면 잠긴 풀이가 열리고 광고·대기가 없어집니다. ' +
+        "결제와 구매 복원은 <b>Google Play</b> 계정으로 이루어집니다.</p>";
+    var notice = supported
+      ? playTermsHtml()
+      : '<p class="tiny" style="text-align:left;margin:12px 0 0">지금 환경에서는 스토어 결제를 열 수 없습니다. <b>플레이스토어에서 설치한 앱</b>에서 결제할 수 있어요. (일반 브라우저에서는 홈페이지의 계좌이체·이용권 코드로 이용하실 수 있습니다)</p>';
+
+    box.innerHTML = head +
+      planCard(free, { now: t === "free" }) +
+      playPlanCard("bokchae_pass_monthly") +
+      playPlanCard("bokchae_pass_yearly") +
+      playPlanCard("bokchae_vip_monthly") +
+      playPlanCard("bokchae_vip_lifetime") +
+      playPlanCard("bokchae_wish_talisman") +
+      (supported ? '<button type="button" class="btn btn-ghost" id="playRestore" style="margin-top:6px">구매 복원</button>' : "") +
+      notice;
+
+    var tierNow = $("#tierNow");
+    if (tierNow) tierNow.textContent = TIER_NAME[t] + (t === "free" ? "" : " · 이용 중");
+
+    $$("[data-play-buy]", box).forEach(function (b) {
+      b.addEventListener("click", function () { playBuy(b.getAttribute("data-play-buy"), function () { renderPlans(); }); });
+    });
+    var rb = $("#playRestore", box);
+    if (rb) rb.addEventListener("click", function () { playRestore(rb); });
+    var fb = $("[data-free]", box);
+    if (fb) fb.addEventListener("click", function () {
+      if (!currentUser()) { openAuth("signup"); return; }
+      toast("이미 무료 회원입니다. 마음에 드는 요금제를 골라 주세요");
+    });
+
+    /* Google Play가 주는 현지 가격으로 금액을 바꿔 끼웁니다 */
+    if (supported) {
+      PlayBilling.details().then(function (map) {
+        PLAY_ORDER.forEach(function (sku) {
+          var d = map[sku];
+          if (!d || !d.price) return;
+          var card = $('[data-sku="' + sku + '"]', box);
+          var b = card && card.querySelector(".plan-price b");
+          if (b) b.textContent = moneyText(d.price.currency, d.price.value) || b.textContent;
+        });
+      });
+    }
+  }
+
+  /* Google Play 결제 기준 약관·환불 안내 */
+  function playTermsHtml() {
+    return '<details class="terms" id="playTerms" style="margin-top:12px">' +
+      "<summary>결제 · 구독 관리 · 환불 조건 (Google Play)</summary><ul>" +
+      "<li><b>요금</b> — 복채 패스 월 6,900원 / 1년 패스 59,000원(12개월) / 황금 사주 패스 월 12,900원 또는 평생 89,000원 / 3일 소원 부적 10,000원(1건). 화면에 보이는 금액은 Google Play가 표시하는 현지 통화 가격과 같고 부가세를 포함합니다.</li>" +
+      "<li><b>정기 결제</b> — 복채 패스·황금 사주 패스(월)는 <b>매월 자동 갱신</b>됩니다. <b>Google Play 스토어 앱 > 결제 및 정기 결제</b>에서 언제든지 해지할 수 있고, 해지하면 다음 결제일부터 청구되지 않으며 이미 결제한 기간이 끝날 때까지는 그대로 이용됩니다.</li>" +
+      "<li><b>1회 결제</b> — 1년 패스·황금 사주 패스 평생·3일 소원 부적은 자동 갱신이 없는 단건 상품입니다.</li>" +
+      "<li><b>환불</b> — 결제·환불은 <b>Google Play 고객센터의 환불 정책</b>(구매 후 일정 시간 이내 등)에 따릅니다. 앱 안에서 문의하시면 확인해 드립니다.</li>" +
+      "<li><b>청약철회</b> — 황금 5조합·심층 리포트·부적 카드처럼 <b>디지털 콘텐츠 열람을 시작한 뒤</b>에는 청약철회가 제한될 수 있습니다(전자상거래법 제17조 제2항, Google Play 정책).</li>" +
+      "<li><b>기기 변경·재설치</b> — 같은 Google 계정이면 아래 <b>구매 복원</b>으로 이용권이 되살아나고, 복원해도 기간이 중복 계산되지 않습니다.</li>" +
+      "<li><b>가격 변경</b> — 요금이 바뀌면 최소 30일 전에 앱과 스토어에서 알립니다.</li>" +
+      "</ul></details>";
+  }
+
   function toggleRow(id, label, desc, checked, disabled) {
     return '<label class="set-row' + (disabled ? " off" : "") + '">' +
       '<span class="set-txt"><b>' + label + "</b><small>" + desc + "</small></span>" +
@@ -722,8 +1106,8 @@
     if (!body) return;
     var u = currentUser();
 
-    /* 플레이스토어 무료·광고형: 계정·알림만 보여 주고 요금제·이용권 문구는 쓰지 않습니다 */
-    if (PLAY) {
+    /* 전 기능 무료·광고형: 계정·알림만 보여 주고 요금제·이용권 문구는 쓰지 않습니다 */
+    if (PLAY_FREE) {
       var savedP = load(K.saved, []) || [];
       var limitP = saveLimit();
       if (!u) {
@@ -759,6 +1143,55 @@
           '<button type="button" class="btn btn-ghost" data-my="delete">회원 탈퇴</button>' +
         "</div>";
       bindMy();
+      return;
+    }
+
+    /* 플레이스토어 등급제: 결제한 이용권과 Google Play 결제 안내를 보여 줍니다 */
+    if (PLAY) {
+      var subP = rawSub(), tP = tier();
+      var savedP2 = load(K.saved, []) || [];
+      var pP2 = prefs();
+      var stateLineP = "";
+      if (subP && tP !== "free") {
+        stateLineP = (subP.expiresAt
+          ? '<div class="kv"><span>이용 만료일</span><b>' + fmtDate(subP.expiresAt) + (subP.autoRenew ? " · 자동 갱신" : " · 자동 갱신 없음") + "</b></div>"
+          : '<div class="kv"><span>이용 기간</span><b>평생 이용 · 추가 결제 없음</b></div>') +
+          '<div class="kv"><span>결제 정보</span><b>Google Play' + (subP.orderId ? " · " + esc(subP.orderId) : "") + "</b></div>";
+      } else {
+        stateLineP = '<div class="kv"><span>구독 상태</span><b>무료 회원 (잠긴 풀이 있음)</b></div>';
+      }
+      body.innerHTML =
+        (u
+          ? '<div class="who">' +
+              '<span class="who-avatar">' + esc((displayName() || "?").slice(0, 1)) + "</span>" +
+              '<span class="who-txt"><b>' + esc(displayName()) + "</b><small>" + esc(u.email) + " · 가입 " + fmtDate(u.createdAt) + "</small></span>" +
+              '<span class="tier-pill tier-' + tP + '">' + TIER_NAME[tP] + "</span>" +
+            "</div>"
+          : '<div class="my-guest">' +
+              '<p>로그인하면 이 기기 안에서 내 사주·저장한 번호를 이어서 볼 수 있습니다. 결제는 로그인 없이도 Google Play 계정으로 할 수 있어요.</p>' +
+              '<button type="button" class="btn btn-primary" data-my="signup">회원가입</button>' +
+              '<button type="button" class="btn btn-ghost" data-my="login" style="margin-top:8px">로그인</button>' +
+            "</div>") +
+        '<div class="kv-list">' + stateLineP +
+          '<div class="kv"><span>내 번호 저장</span><b>' + savedP2.length + " / " + limitText() + "</b></div>" +
+          '<div class="kv"><span>이번 주 복채 5조합</span><b>' + weekLine() + "</b></div>" +
+        "</div>" +
+        (tP === "free"
+          ? '<button type="button" class="btn btn-primary" data-my="plans" style="margin:12px 0 4px">멤버십 보고 잠긴 풀이 열기</button>'
+          : '<button type="button" class="btn btn-ghost" data-my="plans" style="margin:12px 0 4px">요금제 변경 · 연장</button>') +
+        (has("weekly5") ? '<button type="button" class="btn btn-primary" data-my="weekly" style="margin:0 0 4px">이번 주 복채 5조합 보기</button>' : "") +
+        '<button type="button" class="btn btn-ghost" id="myRestore" style="margin:0 0 4px">구매 복원 (기기 변경·재설치)</button>' +
+        '<div class="card-head" style="margin:16px 0 6px"><span class="hanja">告</span><h2 style="font-size:14px">알림 설정</h2><span class="rule"></span></div>' +
+        toggleRow("prefWeekly", "매주 토요일 당첨 알림", has("weeklyAlert") ? "토요일 추첨 후 내 번호 결과를 알려 드립니다 (앱 출시 후 푸시)" : "복채 패스부터 사용할 수 있습니다", !!pP2.weekly, !has("weeklyAlert")) +
+        toggleRow("prefLucky", "명당 기운 길일 알림", has("luckyDay") ? "재물운이 높은 날을 미리 알려 드립니다 (VIP)" : "VIP 회원 전용입니다", !!pP2.luckyDay, !has("luckyDay")) +
+        (u ? '<div class="btn-row" style="margin-top:8px">' +
+          '<button type="button" class="btn btn-ghost" data-my="signout">로그아웃</button>' +
+          '<button type="button" class="btn btn-ghost" data-my="delete">회원 탈퇴</button>' +
+        "</div>" : "") +
+        '<p class="tiny center" style="margin-top:12px">결제·환불·정기 결제 해지는 Google Play 정책을 따릅니다. 정기 결제는 Play 스토어 앱 > 결제 및 정기 결제에서 언제든지 해지할 수 있고, 해지해도 결제한 기간까지는 이용됩니다.</p>';
+      bindMy();
+      var mrb = $("#myRestore");
+      if (mrb) mrb.addEventListener("click", function () { playRestore(mrb); });
       return;
     }
 
@@ -888,8 +1321,21 @@
 
   /* ───────── 결제창 (계좌이체 + 이용권 코드) ───────── */
   function openPay(planId) {
-    /* 플레이스토어 모드: 결제창을 열지 않습니다(모든 기능 무료) */
-    if (PLAY) { toast("플레이스토어 버전은 모든 기능을 무료로 이용합니다"); return; }
+    var plan0 = PLANS[planId];
+    /* 전 기능 무료 모드: 결제창을 열지 않습니다 */
+    if (PLAY_FREE) { toast("지금은 모든 기능을 무료로 이용 중입니다"); return; }
+    /* 플레이스토어 등급제: 계좌이체 대신 Google Play 결제창을 엽니다 */
+    if (PLAY) {
+      var sku0 = null;
+      PLAY_ORDER.forEach(function (id) { if (!sku0 && PLAY_SKUS[id].plan === planId) sku0 = id; });
+      if (!sku0) { toast("상품 정보를 찾을 수 없습니다"); return; }
+      if (rawSub() && tier() !== "free" && rawSub().plan !== planId) {
+        var curName = (PLANS[rawSub().plan] && PLANS[rawSub().plan].name) || TIER_NAME[tier()];
+        if (!confirm("지금 이용 중인 등급은 " + curName + "입니다.\n" + PLAY_SKUS[sku0].name + "을(를) 결제하면 새 이용권으로 바뀝니다. 계속할까요?")) return;
+      }
+      playBuy(sku0, function () { renderPlans(); renderMy(); });
+      return;
+    }
     var plan = PLANS[planId];
     if (!plan) return;
     if (!currentUser()) {
@@ -956,6 +1402,7 @@
   function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
 
   function afterLogin(birth) {
+    migrateDeviceSub();
     emit();
     renderMy();
     var u = currentUser();
@@ -1138,7 +1585,19 @@
     modal: { open: openModal, close: closeModal },
     won: won,
     fmtDate: fmtDate,
-    esc: esc
+    esc: esc,
+    /* Google Play 인앱결제 (플레이 앱 전용) */
+    Play: {
+      skus: PLAY_SKUS,
+      order: PLAY_ORDER,
+      gate: PLAY_PAID_GATE,
+      supported: function () { return !!(PLAY && PlayBilling.supported()); },
+      details: PlayBilling.details,
+      purchase: playBuy,
+      restore: playRestore,
+      grant: grantPlayPurchase,
+      price: moneyText
+    }
   };
 
   if (document.readyState === "loading") {

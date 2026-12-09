@@ -151,7 +151,29 @@ python3 scripts/fetch_lotto.py --rounds 100
 - **단건**: 3일 소원 부적·카드 1건 10,000원
 - **보상형 광고**: ‘복채’ 버튼 → 3초 카운트다운 → 황금 5조합 + 상세 사주 리포트, 하루 1회 (AdMob 연동 전까지는 기다림 단계로 동작)
 - **배너**: 하단 고정 바(닫기 가능) — 복채 패스 이상 회원에게는 표시하지 않음
-- 앱 출시 시 Google AdMob 보상형/배너 광고와 Google Play 인앱 결제로 교체 예정이며, 교체 시 개인정보처리방침을 개정합니다.
+- 플레이스토어 앱(`?channel=play`)은 **웹과 같은 등급제 + Google Play 인앱결제**로 판매합니다(2026-12-09 v1.1.0).
+
+## Google Play 인앱결제 (v1.1.0 · `?channel=play`)
+
+TWA 앱(`com.bokchaelotto.app`) 안에서는 계좌이체·이용권 코드 대신 **Digital Goods API + Payment Request API**로 결제합니다.
+(`account.js`의 `PlayBilling`, `PLAY_SKUS`, `PLAY_ORDER`)
+
+| 상품 ID (Play Console) | 종류 | 가격 | 등급 | 비고 |
+| --- | --- | --- | --- | --- |
+| `bokchae_pass_monthly` | 정기 결제(subs) | 월 6,900원 | monthly | 매월 자동 갱신 |
+| `bokchae_vip_monthly` | 정기 결제(subs) | 월 12,900원 | vip | 매월 자동 갱신 |
+| `bokchae_pass_yearly` | 일회성(inapp) | 59,000원 | annual | 12개월 |
+| `bokchae_vip_lifetime` | 일회성(inapp) | 89,000원 | vip | 평생 |
+| `bokchae_wish_talisman` | 일회성(inapp) | 10,000원 | 부적 1건 | 3일 소원 부적 |
+
+- 결제창: `PaymentRequest([{supportedMethods: "https://play.google.com/billing", data: {sku}}], {total: …})` → `response.complete("success")`
+- 구매 승인: 결제 직후 `digitalGoodsService.acknowledge(token, "subs"|"inapp")` (3일 내 미승인 시 Play가 자동 환불)
+- 구매 복원: `listPurchases({type:"subs"|"inapp"})` → 기간 중복 없이 적용(여러 건이면 가장 긴 이용권이 최종)
+- 결제·복원은 **로그인 없이도 가능**하며, 나중에 회원가입하면 기기 키(`__device__`)의 이용권이 계정으로 이전됩니다.
+- 무료 모드로 되돌리려면 `account.js`의 `PLAY_PAID_GATE = false` (v1.0.0 동작: 전 기능 무료 + 광고).
+- 아직 서버 검증이 없어 `purchaseToken`은 기기에만 보관합니다. 정식 출시 후 서버 검증(Play Developer API)을 붙일 자리입니다.
+- 테스트: `python3 scripts/test_play_billing.py` (Playwright + Digital Goods 목으로 결제·복원·잠금 검사 52항목)
+
 
 ## 면책
 

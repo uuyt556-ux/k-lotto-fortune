@@ -100,7 +100,7 @@
     var el = document.getElementById(id);
     if (!el) return;
     var on = M && M.has(feat);
-    el.textContent = on ? (PLAY ? "무료 개방" : "이용 중") : label;
+    el.textContent = on ? "이용 중" : label;
     el.classList.toggle("on", !!on);
   }
 
@@ -741,12 +741,12 @@
     s.pick = null;
     return true;
   }
-  function buyFull() { return PLAY || !!(M && M.has("noAds")); }
+  function buyFull() { return !!(M && M.has("noAds")); }
 
   function renderBuy() {
     var box = $("#buyBody");
     if (!box) return;
-    tagUpdate("buyTag", PLAY ? "luckyDay" : "noAds", "복채 패스");
+    tagUpdate("buyTag", "noAds", "복채 패스");
     var a = analysis();
     if (!a) { box.innerHTML = needSaju("로또 구매 길일 달력"); bindCommon(box); return; }
 
