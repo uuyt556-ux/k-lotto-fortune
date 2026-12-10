@@ -172,7 +172,20 @@ TWA 앱(`com.bokchaelotto.app`) 안에서는 계좌이체·이용권 코드 대�
 - 결제·복원은 **로그인 없이도 가능**하며, 나중에 회원가입하면 기기 키(`__device__`)의 이용권이 계정으로 이전됩니다.
 - 무료 모드로 되돌리려면 `account.js`의 `PLAY_PAID_GATE = false` (v1.0.0 동작: 전 기능 무료 + 광고).
 - 아직 서버 검증이 없어 `purchaseToken`은 기기에만 보관합니다. 정식 출시 후 서버 검증(Play Developer API)을 붙일 자리입니다.
-- 테스트: `python3 scripts/test_play_billing.py` (Playwright + Digital Goods 목으로 결제·복원·잠금 검사 52항목)
+- 테스트: `python3 scripts/test_play_billing.py` (Playwright + Digital Goods 목으로 결제·복원·잠금 검사 73항목)
+
+### 무료 체험 오퍼 — `free-trial-7d` (v50, 2026-12-10)
+
+Play Console에서 `bokchae_pass_monthly`의 기본 플랜 `monthly-base` 아래 **오퍼 `free-trial-7d`(7일 무료, 2026-12-10 13:00 KST 시작)** 를 켰습니다.
+
+- `PlayBilling.details()`가 상품별 오퍼 목록을 `subscriptionOfferDetails`(폴백 `offerDetails`)에서 함께 보관합니다.
+- `PlayBilling.purchase()`는 `bokchae_pass_monthly`일 때 `offerId === 'free-trial-7d'`(없으면 첫 가격 구간이 0원인 오퍼)의 `offerToken`을 찾아 `PaymentRequest` data에 `{sku, offerToken}`으로 넘깁니다.
+  - 토큰이 없거나 체험 대상이 아니면 기존처럼 `{sku}`만 넘깁니다(결제가 막히지 않게).
+  - 토큰 때문에 결제창이 열리지 않으면(사용자가 닫은 AbortError 제외) 토큰 없이 **한 번만** 재시도합니다.
+- 화면: 플레이 앱 요금표의 복채 패스 카드에 `7일 무료 체험 후 월 6,900원 · 체험 중 해지하면 청구되지 않습니다`를 표시합니다. 웹(계좌이체) 화면에는 무료 체험 문구를 넣지 않습니다.
+- **TWA 브리지 한계(중요)**: 앱은 `com.google.androidbrowserhelper:billing:1.2.0` TWA입니다. 이 브리지는 `getDetails()`에서 오퍼 배열 대신 `freeTrialPeriod`("P7D")·`introductoryPrice*`로 평탄화해 주고, 결제 method data의 `offerToken`을 **읽지 않습니다**. 결제 시 오퍼는 브리지가 `getSubscriptionOfferDetails().get(0)`으로 고릅니다(순서는 Play가 정하며 문서상 보장 없음).
+  - 그래서 웹 쪽 `offerToken`은 안전하게 무시되고(결제는 그대로 진행), 카드 안내는 `freeTrialPeriod`로 무료 체험 여부를 판단해 표시합니다.
+  - 실제로 7일 체험이 적용되는지는 **실기기(라이선스 테스터 계정) 결제창**에서 확인해야 합니다. 결제창에 `7일 무료 체험` 없이 6,900원이 바로 뜨면 APK 쪽(브리지) 수정이 필요합니다.
 
 
 ## 면책
