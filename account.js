@@ -706,8 +706,8 @@
       var name = err && err.name;
       if (name === "AbortError" || name === "NotAllowedError") { toast("결제를 취소했습니다"); return; }
       if (err && err.message === "unsupported") { toast("지금 환경에서는 스토어 결제를 열 수 없습니다"); return; }
-      var detail = [err && err.name, err && err.message, PlayBilling._svcErr ? "svc=" + PlayBilling._svcErr : ""].filter(Boolean).join(" / ");
-      toast("결제를 마치지 못했습니다 (" + (detail || "unknown") + ")");
+      if (window.console && console.warn) { console.warn("[play] purchase failed:", err && err.name, err && err.message, PlayBilling._svcErr); }
+      toast("결제를 마치지 못했습니다. 잠시 후 다시 시도해 주세요");
     });
   }
 
