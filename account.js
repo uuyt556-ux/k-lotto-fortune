@@ -537,13 +537,19 @@
     supported: function () {
       return !!(PLAY && global.getDigitalGoodsService && global.PaymentRequest);
     },
-    _svc: null, _svcP: null,
+    _svc: null, _svcP: null, _svcErr: "",
     service: function () {
       if (PlayBilling._svc) return Promise.resolve(PlayBilling._svc);
       if (PlayBilling._svcP) return PlayBilling._svcP;
       PlayBilling._svcP = global.getDigitalGoodsService(PLAY_BILLING).then(function (svc) {
         PlayBilling._svc = svc;
+        PlayBilling._svcErr = "";
         return svc;
+      }, function (e) {
+        /* 결제 실패 원인을 화면에서 바로 볼 수 있도록 서비스 오류를 남겨 둡니다 */
+        PlayBilling._svcErr = ((e && e.name) ? e.name + ": " : "") + ((e && e.message) || String(e || "err"));
+        PlayBilling._svcP = null;
+        throw e;
       });
       return PlayBilling._svcP;
     },
@@ -700,7 +706,8 @@
       var name = err && err.name;
       if (name === "AbortError" || name === "NotAllowedError") { toast("결제를 취소했습니다"); return; }
       if (err && err.message === "unsupported") { toast("지금 환경에서는 스토어 결제를 열 수 없습니다"); return; }
-      toast("결제를 마치지 못했습니다. 잠시 후 다시 시도해 주세요");
+      var detail = [err && err.name, err && err.message, PlayBilling._svcErr ? "svc=" + PlayBilling._svcErr : ""].filter(Boolean).join(" / ");
+      toast("결제를 마치지 못했습니다 (" + (detail || "unknown") + ")");
     });
   }
 
