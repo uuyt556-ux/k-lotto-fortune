@@ -221,6 +221,19 @@
   function rawSub() {
     return subsAll()[subKey()] || null;
   }
+  /* 이 기기(계정)에 저장된 '플레이' 구독만 지웁니다.
+     회원 정보·프로필·내 번호·이용권 코드 기록은 그대로 두고 구독 상태만 무료로 돌립니다.
+     (Play Console에서 환불·취소된 구독이 앱에 '이용 중'으로 남는 문제 해결용) */
+  function clearPlaySub() {
+    var key = subKey();
+    var all = subsAll();
+    var sub = all[key];
+    if (!sub || sub.mode !== "play") return false;
+    delete all[key];
+    save(K.subs, all);
+    emit();
+    return true;
+  }
   /* 자동갱신 구독이 만료일을 지나면 다음 주기로 넘깁니다(자동갱신 상품용) */
   function rollRenewals() {
     var key = subKey();
@@ -698,8 +711,9 @@
     restore: function () {
       if (!PlayBilling.supported()) return Promise.reject(new Error("unsupported"));
       return PlayBilling.service().then(function (svc) {
+        var failed = false;
         var list = function (type) {
-          return svc.listPurchases({ type: type }).catch(function () { return []; });
+          return svc.listPurchases({ type: type }).catch(function () { failed = true; return []; });
         };
         return Promise.all([list("subs"), list("inapp")]).then(function (r) {
           var found = [];
@@ -707,6 +721,8 @@
             if (!p || !PLAY_SKUS[p.itemId]) return;
             found.push({ sku: p.itemId, purchaseToken: p.purchaseToken || "", at: p.purchaseTime || null });
           });
+          /* 구매 내역을 못 읽은 경우는 '구매 없음'과 다릅니다 — 이때는 기존 이용권을 지우지 않습니다 */
+          if (failed) throw new Error("list-failed");
           return found;
         });
       });
@@ -806,7 +822,7 @@
     if (btn) btn.disabled = true;
     toast("구매 내역을 확인하는 중…");
     PlayBilling.restore().then(function (list) {
-      if (!list.length) { toast("이 Google 계정으로 구매한 이용권이 없습니다"); return; }
+      if (!list.length) { restoreNoPlayEntitlement("이 Google 계정으로 구매한 이용권이 없습니다"); return; }
       /* 여러 건이 있으면 남는 기간이 긴 상품을 마지막에 적용해 최종 등급이 되게 합니다 */
       var rank = function (sku) {
         var p = PLAY_SKUS[sku] && PLAY_SKUS[sku].plan;
@@ -827,11 +843,25 @@
         renderAll();
         renderMy();
       } else {
-        toast("복원할 이용권을 찾지 못했습니다");
+        restoreNoPlayEntitlement("복원할 이용권을 찾지 못했습니다");
       }
     }).catch(function () {
+      /* 네트워크·Digital Goods API 실패 — 확인하지 못했으므로 기존 이용권은 그대로 둡니다 */
       toast("구매 복원을 마치지 못했습니다. 잠시 후 다시 시도해 주세요");
     }).then(function () { if (btn) btn.disabled = false; });
+  }
+
+  /* Play 계정에 되살릴 이용권이 없을 때(환불·해지·만료).
+     이 기기에 '플레이'로 남은 구독이 있으면 무료 회원으로 되돌리고, 그 외(무료·코드 등록)는 안내만 합니다. */
+  function restoreNoPlayEntitlement(fallback) {
+    var cur = rawSub();
+    if (cur && cur.mode === "play" && clearPlaySub()) {
+      toast("Google Play에 활성 이용권이 없어 무료 회원으로 전환했습니다");
+      renderAll();
+      renderMy();
+      return;
+    }
+    toast(fallback);
   }
   function scoreSub(sub) {
     if (!sub) return 0;

@@ -169,10 +169,11 @@ TWA 앱(`com.bokchaelotto.app`) 안에서는 계좌이체·이용권 코드 대�
 - 결제창: `PaymentRequest([{supportedMethods: "https://play.google.com/billing", data: {sku}}], {total: …})` → `response.complete("success")`
 - 구매 승인: 결제 직후 `digitalGoodsService.acknowledge(token, "subs"|"inapp")` (3일 내 미승인 시 Play가 자동 환불)
 - 구매 복원: `listPurchases({type:"subs"|"inapp"})` → 기간 중복 없이 적용(여러 건이면 가장 긴 이용권이 최종)
+- 구매 복원 시 **Play에 활성 이용권이 없으면**(환불·해지·만료) 이 기기에 남은 플레이 구독을 해제하고 `무료 회원`으로 돌립니다. 계정·프로필·내 번호 같은 다른 데이터는 그대로 두고, 네트워크/API 조회 실패일 때는 기존 이용권을 지우지 않습니다. (v51)
 - 결제·복원은 **로그인 없이도 가능**하며, 나중에 회원가입하면 기기 키(`__device__`)의 이용권이 계정으로 이전됩니다.
 - 무료 모드로 되돌리려면 `account.js`의 `PLAY_PAID_GATE = false` (v1.0.0 동작: 전 기능 무료 + 광고).
 - 아직 서버 검증이 없어 `purchaseToken`은 기기에만 보관합니다. 정식 출시 후 서버 검증(Play Developer API)을 붙일 자리입니다.
-- 테스트: `python3 scripts/test_play_billing.py` (Playwright + Digital Goods 목으로 결제·복원·잠금 검사 73항목)
+- 테스트: `python3 scripts/test_play_billing.py` (Playwright + Digital Goods 목으로 결제·복원·잠금 검사 92항목)
 
 ### 무료 체험 오퍼 — `free-trial-7d` (v50, 2026-12-10)
 
@@ -186,6 +187,16 @@ Play Console에서 `bokchae_pass_monthly`의 기본 플랜 `monthly-base` 아래
 - **TWA 브리지 한계(중요)**: 앱은 `com.google.androidbrowserhelper:billing:1.2.0` TWA입니다. 이 브리지는 `getDetails()`에서 오퍼 배열 대신 `freeTrialPeriod`("P7D")·`introductoryPrice*`로 평탄화해 주고, 결제 method data의 `offerToken`을 **읽지 않습니다**. 결제 시 오퍼는 브리지가 `getSubscriptionOfferDetails().get(0)`으로 고릅니다(순서는 Play가 정하며 문서상 보장 없음).
   - 그래서 웹 쪽 `offerToken`은 안전하게 무시되고(결제는 그대로 진행), 카드 안내는 `freeTrialPeriod`로 무료 체험 여부를 판단해 표시합니다.
   - 실제로 7일 체험이 적용되는지는 **실기기(라이선스 테스터 계정) 결제창**에서 확인해야 합니다. 결제창에 `7일 무료 체험` 없이 6,900원이 바로 뜨면 APK 쪽(브리지) 수정이 필요합니다.
+
+### 구매 복원 시 환불·해지 구독 자동 해제 (v51, 2026-12-10)
+
+Play Console 주문 관리에서 테스트 구독을 `환불됨`으로 처리해도 앱 화면에는 `이용 중`·`이용 기간 연장`이 그대로 남아 재결제·해지 동기화가 되지 않던 문제를 고쳤습니다.
+
+- `playRestore()` — `listPurchases`가 정상 응답했는데 되살릴 이용권이 없으면(빈 목록이거나 부적처럼 등급 이용권이 아닌 상품만 남은 경우) 이 기기의 구독이 `mode: "play"`일 때만 해제하고 `renderAll(); renderMy();`로 즉시 `무료 회원`·`구매` 버튼으로 바꿉니다. 토스트는 `Google Play에 활성 이용권이 없어 무료 회원으로 전환했습니다`.
+- 해제는 `unmyeong.subs.v1`의 해당 계정 항목만 지웁니다 — 회원 정보·프로필·저장한 번호·이용권 코드 기록은 유지됩니다.
+- 이용권 코드(계좌이체)로 받은 이용권(`mode: "voucher"`/`"free"`)과 원래 무료 회원은 건드리지 않고 기존 안내 문구(`이 Google 계정으로 구매한 이용권이 없습니다`)를 유지합니다.
+- `listPurchases` 자체가 실패한 경우는 `restore()`가 오류로 끝나 기존 구독을 지우지 않고 `구매 복원을 마치지 못했습니다`로 안내합니다(조회 실패를 '구매 없음'으로 오인하지 않도록 `failed` 플래그 추가).
+- 캐시: `account.js?v=51`, 서비스워커 `bokchae-lotto-v51`. 테스트 19항목 추가(92/92 통과).
 
 
 ## 면책
