@@ -532,6 +532,66 @@
     } catch (e) { return (currency || "") + " " + n; }
   }
 
+  /* ───── 무료 체험(7일) 오퍼 ─────
+     Play Console: bokchae_pass_monthly > 기본 플랜 monthly-base 아래 오퍼 free-trial-7d (7일 무료)
+     · Digital Goods API 표준 응답: getDetails() 결과의 subscriptionOfferDetails(없으면 offerDetails) 배열에
+       offerId·offerToken·pricingPhases 가 들어 있습니다. 체험은 첫 가격 구간이 0원인 오퍼입니다.
+     · Chrome TWA 브리지(android-browser-helper): 오퍼 배열 대신 freeTrialPeriod("P7D")·introductoryPrice* 로
+       평탄화해서 줍니다. 이 경우 웹에서 오퍼를 고를 수는 없고(브리지가 첫 오퍼를 자동 선택),
+       화면 안내 문구만 무료 체험 여부에 맞춰 줍니다. */
+  var PLAY_TRIAL_SKU = "bokchae_pass_monthly";
+  var PLAY_TRIAL_OFFER_ID = "free-trial-7d";
+
+  /* ISO 8601 기간(P7D·P1W·P1M·P1Y) → 일수 */
+  function isoDays(iso) {
+    var m = /^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?$/.exec(String(iso || "").toUpperCase());
+    if (!m) return 0;
+    return (Number(m[1] || 0) * 365) + (Number(m[2] || 0) * 30) + (Number(m[3] || 0) * 7) + Number(m[4] || 0);
+  }
+
+  /* 상품 상세에 들어 있는 오퍼 목록 */
+  function playOfferList(d) {
+    if (!d) return [];
+    var list = d.subscriptionOfferDetails || d.offerDetails || [];
+    return (list && list.length) ? list : [];
+  }
+  /* 오퍼의 가격 구간 목록 */
+  function playPhases(offer) {
+    var p = offer && offer.pricingPhases;
+    var list = p && (p.pricingPhaseList || p);
+    return (list && list.length) ? list : [];
+  }
+  /* 가격 구간의 금액(원 단위) */
+  function phasePrice(phase) {
+    if (!phase) return NaN;
+    if (phase.priceAmountMicros != null) return Number(phase.priceAmountMicros) / 1000000;
+    var pr = phase.price || null;
+    return (pr && pr.value != null) ? Number(pr.value) : NaN;
+  }
+  /* 이 상품에 붙은 무료 체험 → { days, token, offerId } (없으면 days 0) */
+  function playTrial(d) {
+    var offers = playOfferList(d), pick = null, i;
+    /* ① Play Console에서 정한 오퍼 ID를 먼저 찾습니다 */
+    for (i = 0; i < offers.length && !pick; i++) {
+      if (String(offers[i].offerId || offers[i].offer_id || "") === PLAY_TRIAL_OFFER_ID) pick = offers[i];
+    }
+    /* ② 오퍼 ID가 안 오면 첫 가격 구간이 0원인 오퍼를 체험으로 봅니다 */
+    for (i = 0; i < offers.length && !pick; i++) {
+      var ph = playPhases(offers[i]);
+      if (ph.length && phasePrice(ph[0]) === 0 && (ph[0].billingCycleCount == null || Number(ph[0].billingCycleCount) >= 1)) pick = offers[i];
+    }
+    if (pick) {
+      var phases = playPhases(pick);
+      return {
+        days: phases.length ? isoDays(phases[0].billingPeriod) : 0,
+        token: String(pick.offerToken || ""),
+        offerId: String(pick.offerId || "")
+      };
+    }
+    /* ③ 평탄화된 브리지 응답 — 체험 기간만 알려 줍니다(오퍼 토큰 없음) */
+    return { days: isoDays(d && d.freeTrialPeriod), token: "", offerId: "" };
+  }
+
   var PlayBilling = {
     /* 이 앱(브라우저)이 Play 결제를 쓸 수 있는 환경인지 */
     supported: function () {
@@ -569,7 +629,13 @@
         };
         return Promise.all([one("subs"), one("inapp")]).then(function (r) {
           var map = {};
-          r[0].concat(r[1]).forEach(function (d) { if (d && d.itemId) map[d.itemId] = d; });
+          r[0].concat(r[1]).forEach(function (d) {
+            if (!d || !d.itemId) return;
+            /* 오퍼 목록(무료 체험 offerToken 포함)을 상품 정보에 함께 담아 둡니다 */
+            try { d.offers = playOfferList(d); } catch (e) { /* 읽기 전용이면 원본만 */ }
+            map[d.itemId] = d;
+          });
+          PlayBilling._details = map;
           return map;
         });
       }).catch(function () { return {}; });
@@ -587,25 +653,45 @@
         var amount = (price && price.currency && price.value != null)
           ? { currency: price.currency, value: String(price.value) }
           : { currency: "KRW", value: String(plan ? plan.price : 0) };
-        var request = new global.PaymentRequest(
-          [{ supportedMethods: PLAY_BILLING, data: { sku: sku } }],
-          { total: { label: d.title || meta.name, amount: amount } }
-        );
-        return request.show().then(function (response) {
-          var det = response.details || {};
-          var token = det.purchaseToken || det.token || "";
-          /* 3일 안에 승인하지 않으면 Play가 자동 환불하므로 바로 acknowledge 합니다 */
-          var ack = token
-            ? PlayBilling.service().then(function (svc) {
-              return svc.acknowledge(token, meta.type).catch(function () { /* 이미 승인됨 */ });
-            }).catch(function () {})
-            : Promise.resolve();
-          return ack.then(function () {
-            return (response.complete ? response.complete("success").catch(function () {}) : Promise.resolve());
-          }).then(function () {
-            return { sku: sku, purchaseToken: token, at: new Date().toISOString() };
-          });
+        /* 무료 체험 상품은 오퍼 토큰을 함께 넘겨야 체험 가격으로 결제됩니다.
+           토큰이 없으면(브리지가 오퍼를 안 알려 주거나 이 계정이 체험 대상이 아니면) 예전처럼 sku만 넘깁니다. */
+        var data = { sku: sku };
+        if (sku === PLAY_TRIAL_SKU) {
+          var trial = playTrial(d);
+          if (trial.token) data = { sku: sku, offerToken: trial.token };
+        }
+        return PlayBilling._show(sku, d, meta, amount, data, true);
+      });
+    },
+    /* 결제창을 열고 구매를 승인합니다. data.offerToken 이 있으면 그 오퍼(무료 체험)로 결제합니다. */
+    _show: function (sku, d, meta, amount, data, retry) {
+      var request = new global.PaymentRequest(
+        [{ supportedMethods: PLAY_BILLING, data: data }],
+        { total: { label: (d && d.title) || meta.name, amount: amount } }
+      );
+      return request.show().then(function (response) {
+        var det = response.details || {};
+        var token = det.purchaseToken || det.token || "";
+        /* 3일 안에 승인하지 않으면 Play가 자동 환불하므로 바로 acknowledge 합니다 */
+        var ack = token
+          ? PlayBilling.service().then(function (svc) {
+            return svc.acknowledge(token, meta.type).catch(function () { /* 이미 승인됨 */ });
+          }).catch(function () {})
+          : Promise.resolve();
+        return ack.then(function () {
+          return (response.complete ? response.complete("success").catch(function () {}) : Promise.resolve());
+        }).then(function () {
+          return { sku: sku, purchaseToken: token, at: new Date().toISOString() };
         });
+      }, function (err) {
+        /* 오퍼 토큰 때문에 결제창이 열리지 않았다면 토큰 없이 한 번만 다시 시도합니다.
+           사용자가 결제창을 닫은 경우(AbortError)는 다시 열지 않습니다. */
+        var aborted = err && (err.name === "AbortError" || /abort|cancel/i.test(String(err.message || err)));
+        if (retry && data && data.offerToken && !aborted) {
+          if (global.console && console.warn) { console.warn("[play] offerToken 결제 실패 → 기본 결제로 재시도:", err && err.name, err && err.message); }
+          return PlayBilling._show(sku, d, meta, amount, { sku: sku }, false);
+        }
+        throw err;
       });
     },
     /* 구매 복원 — 이 Google 계정의 구매 내역에서 이용권을 찾아 다시 적용합니다 */
@@ -989,6 +1075,17 @@
 
   /* ───────── 플레이스토어 요금제(Google Play 결제) ─────────
      웹과 같은 등급제지만 결제는 계좌이체 대신 Google Play 인앱결제로 합니다. */
+  /* 무료 체험 안내 문구 — 웹(계좌이체) 화면에는 쓰지 않고 Google Play 화면에서만 씁니다 */
+  function playTrialText(sku, d) {
+    if (sku !== PLAY_TRIAL_SKU) return "";
+    var trial = playTrial(d);
+    if (!trial.days) return "";
+    var after = (d && d.price && d.price.currency && d.price.value != null)
+      ? "월 " + (moneyText(d.price.currency, d.price.value) || String(PLAY_SKUS[sku].period).replace(/^월\s*/, ""))
+      : PLAY_SKUS[sku].period;
+    return "🎁 " + trial.days + "일 무료 체험 후 " + after + " · 체험 중 해지하면 청구되지 않습니다";
+  }
+
   function playPlanCard(sku, priceMap) {
     var meta = PLAY_SKUS[sku];
     var plan = PLANS[meta.plan];
@@ -1010,6 +1107,7 @@
         (isNow ? '<span class="plan-now">이용 중</span>' : "") +
       "</div>" +
       '<div class="plan-price"><b>' + esc(price) + "</b><em>" + meta.cycle + " · Google Play</em></div>" +
+      (sku === PLAY_TRIAL_SKU ? '<p class="plan-trial" data-trial="' + sku + '"></p>' : "") +
       '<ul class="plan-feats">' + feats.map(function (f) { return "<li>" + f + "</li>"; }).join("") + "</ul>" +
       '<button type="button" class="btn ' + (kind === "vip" ? "btn-gold" : "btn-primary") + '" data-play-buy="' + sku + '">' +
         (isNow ? (plan && plan.months ? "이용 기간 연장" : "이용 중 (평생)") : meta.name + " 구매") +
@@ -1062,15 +1160,20 @@
       toast("이미 무료 회원입니다. 마음에 드는 요금제를 골라 주세요");
     });
 
-    /* Google Play가 주는 현지 가격으로 금액을 바꿔 끼웁니다 */
+    /* Google Play가 주는 현지 가격과 무료 체험 여부로 카드 내용을 바꿔 끼웁니다 */
     if (supported) {
       PlayBilling.details().then(function (map) {
         PLAY_ORDER.forEach(function (sku) {
           var d = map[sku];
-          if (!d || !d.price) return;
+          if (!d) return;
           var card = $('[data-sku="' + sku + '"]', box);
-          var b = card && card.querySelector(".plan-price b");
-          if (b) b.textContent = moneyText(d.price.currency, d.price.value) || b.textContent;
+          if (!card) return;
+          if (d.price) {
+            var b = card.querySelector(".plan-price b");
+            if (b) b.textContent = moneyText(d.price.currency, d.price.value) || b.textContent;
+          }
+          var trialEl = card.querySelector(".plan-trial");
+          if (trialEl) trialEl.textContent = playTrialText(sku, d);
         });
       });
     }
@@ -1081,6 +1184,7 @@
     return '<details class="terms" id="playTerms" style="margin-top:12px">' +
       "<summary>결제 · 구독 관리 · 환불 조건 (Google Play)</summary><ul>" +
       "<li><b>요금</b> — 복채 패스 월 6,900원 / 1년 패스 59,000원(12개월) / 황금 사주 패스 월 12,900원 또는 평생 89,000원 / 3일 소원 부적 10,000원(1건). 화면에 보이는 금액은 Google Play가 표시하는 현지 통화 가격과 같고 부가세를 포함합니다.</li>" +
+      "<li><b>무료 체험</b> — 복채 패스(월)에 7일 무료 체험 오퍼가 적용되는 계정은 체험 기간에는 요금이 청구되지 않고, 체험 기간이 끝나면 표시된 월 요금으로 자동 결제·갱신되며 체험 중에 해지하면 청구되지 않습니다. 해지는 <b>Google Play 스토어 앱 > 결제 및 정기 결제</b>에서 할 수 있습니다(체험 중 해지해도 남은 기간은 이용).</li>" +
       "<li><b>정기 결제</b> — 복채 패스·황금 사주 패스(월)는 <b>매월 자동 갱신</b>됩니다. <b>Google Play 스토어 앱 > 결제 및 정기 결제</b>에서 언제든지 해지할 수 있고, 해지하면 다음 결제일부터 청구되지 않으며 이미 결제한 기간이 끝날 때까지는 그대로 이용됩니다.</li>" +
       "<li><b>1회 결제</b> — 1년 패스·황금 사주 패스 평생·3일 소원 부적은 자동 갱신이 없는 단건 상품입니다.</li>" +
       "<li><b>환불</b> — 결제·환불은 <b>Google Play 고객센터의 환불 정책</b>(구매 후 일정 시간 이내 등)에 따릅니다. 앱 안에서 문의하시면 확인해 드립니다.</li>" +
@@ -1603,7 +1707,8 @@
       purchase: playBuy,
       restore: playRestore,
       grant: grantPlayPurchase,
-      price: moneyText
+      price: moneyText,
+      trial: playTrial
     }
   };
 

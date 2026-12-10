@@ -613,6 +613,9 @@ select:disabled { opacity: .55; }
 .plan-price b { font-family: var(--serif); font-size: 24px; letter-spacing: -.3px; color: var(--meok); }
 .plan-price small { font-size: 11.5px; color: var(--meok-3); }
 .plan-price em { font-style: normal; font-size: 10.5px; color: var(--gold-d); margin-left: auto; }
+.plan-trial { margin: -4px 0 8px; font-size: 11px; line-height: 1.5; color: #8A6412; background: rgba(231, 200, 122, .18); border: 1px solid rgba(211, 165, 66, .38); border-radius: 8px; padding: 6px 8px; }
+.plan-trial:empty { display: none; }
+.plan-vip .plan-trial { color: #F7E3AE; background: rgba(240, 211, 140, .14); border-color: rgba(240, 211, 140, .35); }
 .plan-feats { list-style: none; margin: 0 0 4px; padding: 0; }
 .plan-feats li { position: relative; font-size: 11.5px; color: var(--meok-2); line-height: 1.55; padding: 2px 0 2px 13px; }
 .plan-feats li::before { content: "·"; position: absolute; left: 3px; color: var(--gold); }
