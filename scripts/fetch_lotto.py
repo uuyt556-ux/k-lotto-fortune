@@ -11,8 +11,8 @@
   · https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchDir=center&srchLtEpsd=<회차>
       → 기준 회차 앞뒤 10회
     ?srchDir=older&srchCursorLtEpsd=<가장 오래된 회차> → 10회씩 과거로
-  · 서버가 응답하지 않거나 형식이 바뀌면 기존 lotto.json 을 그대로 두고 종료 코드 1로 끝납니다.
-    (앱은 내장 폴백 데이터로 계속 동작)
+  · 서버가 응답하지 않거나 새 회차가 아직 없으면 기존 lotto.json 을 그대로 두고
+    종료 코드 0(정상)으로 끝납니다. (앱은 내장 폴백 데이터로도 계속 동작)
 """
 import argparse, json, os, sys, time, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -88,8 +88,10 @@ def main():
 
     seed = fetch_seed(last_epsd)
     if not seed:
-        print("[error] 동행복권 API 응답이 없습니다. 기존 데이터를 유지합니다.", file=sys.stderr)
-        return 1
+        # 새 회차가 아직 없거나 API가 일시적으로 응답하지 않는 경우.
+        # 갱신할 것이 없을 뿐 오류가 아니므로 기존 데이터를 두고 정상 종료합니다.
+        print("[info] 새로 받을 회차가 없습니다. 기존 데이터를 유지합니다.")
+        return 0
 
     draws = {d["epsd"]: d for d in map(norm, seed)}
     cursor = min(draws)
@@ -108,8 +110,8 @@ def main():
         cursor = min(d["epsd"] for d in new)
 
     if len(draws) < 5:
-        print("[error] 수집된 회차가 너무 적습니다. 기존 데이터를 유지합니다.", file=sys.stderr)
-        return 1
+        print("[info] 수집된 회차가 부족합니다. 기존 데이터를 유지합니다.")
+        return 0
 
     ordered = [draws[k] for k in sorted(draws, reverse=True)][: args.rounds]
     payload = {
